@@ -16,8 +16,9 @@ const Compras = {
     const allOrders = state.orders || [];
     
     switch(this.filtroActual) {
-      case 'activas': return allOrders.filter(o => daysLeft(o.expires_at) >= 0);
-      case 'vencidas': return allOrders.filter(o => daysLeft(o.expires_at) < 0);
+      case 'activas': return allOrders.filter(o => matchesSalesStatus(o,'active'));
+      case 'pendientes': return allOrders.filter(o => matchesSalesStatus(o,'fulfillment'));
+      case 'vencidas': return allOrders.filter(o => matchesSalesStatus(o,'expired'));
       default: return allOrders;
     }
   },
@@ -57,6 +58,7 @@ const Compras = {
   },
   
   renderCard(o, idx) {
+    if(o.checkout_key) return renderSupplierOrderCard(o);
     const left = daysLeft(o.expires_at);
     const isExpired = left !== null && left < 0;
     const isActive = left !== null && left >= 0;
@@ -283,8 +285,9 @@ const ComprasCSS = `
 
 function improvedOrdersView() {
   const allOrders = state.orders || [];
-  const active = allOrders.filter(o => daysLeft(o.expires_at) >= 0);
-  const expired = allOrders.filter(o => daysLeft(o.expires_at) < 0);
+  const active = allOrders.filter(o => matchesSalesStatus(o,"active"));
+  const pending = allOrders.filter(o => matchesSalesStatus(o,"fulfillment"));
+  const expired = allOrders.filter(o => matchesSalesStatus(o,"expired"));
   
   const totalGastado = allOrders.reduce((s, o) => s + Number(o.amount || o.total || 0), 0);
   
@@ -297,7 +300,7 @@ function improvedOrdersView() {
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
             <div>
               <div class="o-header-label">Mi Cuenta</div>
-              <h1 class="o-header-title">Mis Compras</h1>
+              <h1 class="o-header-title">Mis pedidos</h1>
             </div>
             <button onclick="exportMyOrdersCsv()" title="Descarga todas tus compras en CSV (código, producto, cuenta, vencimiento, monto)" style="display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border:1.5px solid rgba(255,255,255,.35);border-radius:12px;background:rgba(255,255,255,.15);color:#fff;font-size:12px;font-weight:800;cursor:pointer;backdrop-filter:blur(8px);transition:all .2s" onmouseover="this.style.background='rgba(255,255,255,.28)'" onmouseout="this.style.background='rgba(255,255,255,.15)'">⬇️ Exportar (CSV)</button>
           </div>
@@ -327,6 +330,9 @@ function improvedOrdersView() {
       <div class="o-tabs">
         <button class="o-tab" data-filtro="todas" onclick="Compras.cambiarFiltro('todas')">
           📋 Todas (${allOrders.length})
+        </button>
+        <button class="o-tab" data-filtro="pendientes" onclick="Compras.cambiarFiltro('pendientes')">
+          Por entregar (${pending.length})
         </button>
         <button class="o-tab" data-filtro="activas" onclick="Compras.cambiarFiltro('activas')">
           ✓ Activas (${active.length})

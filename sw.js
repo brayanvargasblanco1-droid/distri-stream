@@ -1,5 +1,5 @@
-const CACHE_NAME = "distrito-v20";
-const ASSETS_TO_CACHE = ["/", "/manifest.json", "/assets/distrito-marca.svg", "/distrito-2026.css?v=11"];
+const CACHE_NAME = "distrito-v21";
+const ASSETS_TO_CACHE = ["/", "/manifest.json", "/assets/distrito-marca.svg", "/distrito-2026.css?v=12"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS_TO_CACHE)));
