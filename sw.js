@@ -1,5 +1,5 @@
-const CACHE_NAME = "distrito-v17";
-const ASSETS_TO_CACHE = ["/", "/manifest.json", "/assets/distrito-angel-blue-v1.png", "/distrito-2026.css?v=8"];
+const CACHE_NAME = "distrito-v18";
+const ASSETS_TO_CACHE = ["/", "/manifest.json", "/assets/distrito-marca.svg", "/distrito-2026.css?v=9"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS_TO_CACHE)));
@@ -45,7 +45,7 @@ self.addEventListener("fetch", e => {
 // view = vista a abrir al hacer clic (ej: "payments", "reports", "" = inicio).
 
 function notifIcon() {
-  return "/assets/distrito-angel-blue-v1.png";
+  return "/assets/distrito-marca.svg";
 }
 
 self.addEventListener("push", e => {

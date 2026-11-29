@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#0877ff" />
+  <meta name="theme-color" content="#f5f6f8" />
   <meta name="color-scheme" content="light dark" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -11,9 +11,9 @@
   <meta property="og:title" content="Distrito Streaming - Gestión de Cuentas Streaming" />
   <meta property="og:description" content="Panel de gestión para revendedores y clientes de streaming. Compra, vende y administra cuentas." />
   <meta property="og:type" content="website" />
-  <link rel="icon" type="image/png" href="assets/distrito-login-brand.png" />
+  <link rel="icon" type="image/svg+xml" href="assets/distrito-marca.svg" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="apple-touch-icon" href="assets/distrito-login-brand.png" id="appleTouchIcon" />
+  <link rel="apple-touch-icon" href="assets/distrito-icon-192.png" id="appleTouchIcon" />
   <title>Distrito Streaming - Panel de Gestión</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2156,7 +2156,7 @@
 
   </style>
   <!-- Visual transformation overlay 2026 (carga al final para sobrescribir) -->
-  <link rel="stylesheet" href="distrito-2026.css?v=8">
+  <link rel="stylesheet" href="distrito-2026.css?v=9">
   <style>
     /* Banner PWA: encima de la barra móvil (nav fija z 9999). Regla global al
        final del <head> para ganar la cascada siempre. */
@@ -2192,7 +2192,7 @@
   <div id="pullIndicator" class="pull-indicator"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></div>
   <div id="pullText" class="pull-text">Desliza para actualizar</div>
   <div id="modal" class="modal"></div>
-  <div id="alerts" class="alerts-panel"></div>
+  <div id="alerts" class="alerts-panel" aria-label="Notificaciones"></div>
   <div id="toast" class="toast"></div>
   <div id="pwa-banner" class="pwa-banner">
     <div><b>Instalar Distrito Streaming</b><br><span class="muted">Acceso rapido desde tu pantalla de inicio.</span></div>
@@ -2796,36 +2796,38 @@
 
     // ─── LOGIN ─────────────────────────────────────────
     function renderLogin(){
-      document.body.className = localStorage.dsDark === "1" ? "dark" : "";
-      const angelImg = localStorage.dsDark==='1' ? 'distrito-angel-blue-v1.png' : 'distrito-angel.jpeg';
+      applyDistritoTheme();
       const isRegister = /^(admin|reseller|client)_/.test(new URLSearchParams(location.search).get("ref") || "");
       $("#root").innerHTML = `<main class="login distrito-auth app-bg">
-        <section class="distrito-presentation" aria-label="Presentación de Distrito Streaming">
-          <video id="distritoIntro" muted playsinline preload="none" poster="${ASSETS}distrito-presentacion.webp">
-            <source src="${ASSETS}distrito-presentacion.mp4" type="video/mp4">
-          </video>
-          <button type="button" class="distrito-play" aria-controls="distritoIntro" onclick="playDistritoIntro(this)">▶ Ver presentación</button>
+        <section class="distrito-presentation" aria-label="Distrito Streaming">
+          <div class="distrito-cover-copy"><span>Distrito Streaming</span><h2>Tu catálogo de streaming, a un clic.</h2><p>Encuentra servicios de video y música, consulta tus compras y controla tu saldo.</p></div>
+          <div class="distrito-cover-art" aria-hidden="true">
+            <div class="distrito-cover-tile distrito-tile-video"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m10 8.5 5 3.5-5 3.5z"/></svg><span>Video</span></div>
+            <div class="distrito-cover-tile distrito-tile-music"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 18V5l12-2v13M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="18" cy="16" rx="3" ry="2"/></svg><span>Música</span></div>
+            <div class="distrito-cover-tile distrito-tile-balance">${icons.wallet}<span>Saldo</span></div>
+          </div>
         </section>
         <section class="login-panel">
+          <div class="distrito-auth-brand"><img src="${ASSETS}distrito-marca.svg" alt=""><strong>Distrito Streaming</strong><button type="button" class="distrito-control" data-theme-control onclick="toggleDark()">Tema</button></div>
           <!-- LOGIN FORM -->
           <div id="loginForm" style="display:${isRegister?'none':'block'}">
-            <div class="login-brand"><img class="brand-logo" src="${ASSETS}${angelImg}" alt="Distrito" onerror="this.onerror=null;this.src='${ASSETS}distrito-login-hero.png';this.onerror=function(){this.style.display='none';}"><div class="brand-title">DISTRITO<em>Streaming</em></div></div>
             <p class="distrito-auth-success" id="registerSuccess" role="status" hidden></p>
             <div class="distrito-login-heading">
-              <h1>Entra a tu panel</h1>
-              <p>Consulta tu saldo, compra servicios y sigue tus pedidos.</p>
+              <h1>Iniciar sesión</h1>
+              <p>Usa tu correo o nombre de usuario para entrar.</p>
             </div>
             
             <form onsubmit="event.preventDefault();login()">
-            <label class="field" style="animation:fadeIn .5s ease .3s both">${icons.mail}<input required id="email" aria-label="Usuario o correo" placeholder="Usuario o correo" autocomplete="username" value="${esc(localStorage.dsRememberEmail)}"></label>
-            <label class="field" style="animation:fadeIn .5s ease .4s both">${icons.lock}<input required id="password" aria-label="Contraseña" placeholder="Contraseña" type="password" autocomplete="current-password"></label>
+            <label class="field">${icons.mail}<input required id="email" aria-label="Usuario o correo" placeholder="Usuario o correo" autocomplete="username" value="${esc(localStorage.dsRememberEmail)}"></label>
+            <label class="field">${icons.lock}<input required id="password" aria-label="Contraseña" placeholder="Contraseña" type="password" autocomplete="current-password"></label>
             <label class="distrito-password-visibility"><input type="checkbox" onchange="document.getElementById('password').type=this.checked?'text':'password'"> Mostrar contraseña</label>
-            <div class="login-options" style="animation:fadeIn .5s ease .5s both"><label class="check"><input type="checkbox" id="rememberMe" ${localStorage.dsRememberEmail?"checked":""}> Recordarme</label><a href="#" onclick="forgotPassword();return false" style="color:var(--blue);font-weight:600">¿Olvidaste tu contraseña?</a></div>
-            <button class="primary" id="loginBtn" type="submit" style="animation:fadeIn .35s ease both"><span class="btn-text">Iniciar sesión</span></button>
+            <div class="login-options"><label class="check"><input type="checkbox" id="rememberMe" ${localStorage.dsRememberEmail?"checked":""}> Recordarme</label><a href="#" onclick="forgotPassword();return false" style="color:var(--blue);font-weight:600">¿Olvidaste tu contraseña?</a></div>
+            <button class="primary" id="loginBtn" type="submit"><span class="btn-text">Entrar</span></button>
+            <p id="loginError" class="distrito-form-error" role="alert" hidden></p>
             </form>
-            <div class="register-link">¿No tienes cuenta? <button type="button" class="distrito-link-button" onclick="showRegister()">Crear cuenta</button></div>
-            <div class="download-section">
-              <div class="download-divider"><span>o instala la app</span></div>
+            <div class="distrito-register-entry"><span>¿Primera vez en Distrito Streaming?</span><button type="button" class="distrito-control" onclick="showRegister()">Crear una cuenta</button></div>
+            <details class="download-section">
+              <summary>Instalar la app</summary>
               <div class="download-buttons">
                 <button class="download-btn android" onclick="downloadApp('android')" id="dlAndroid">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5v-17c0-.59.34-1.11.84-1.35L13.69 12l-9.85 9.85c-.5-.24-.84-.76-.84-1.35m13.81-5.38L6.05 21.34l8.49-8.49 2.27 2.27m3.35-4.31c.34.27.56.69.56 1.19s-.22.92-.56 1.19l-2.29 1.29-2.5-2.5 2.5-2.5 2.29 1.34M6.05 2.66l10.76 6.22-2.27 2.27-8.49-8.49z"/></svg>
@@ -2836,16 +2838,15 @@
                   <span class="dl-text">iOS</span>
                 </button>
               </div>
-            </div>
+            </details>
             <div class="secure"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Acceso seguro y encriptado</div>
           </div>
 
           <!-- REGISTER FORM -->
           <div id="registerForm" style="display:${isRegister?'block':'none'}">
-            <div class="login-brand"><img class="brand-logo" src="${ASSETS}${angelImg}" alt="Distrito" onerror="this.onerror=null;this.src='${ASSETS}distrito-login-hero.png';this.onerror=function(){this.style.display='none';}"><div class="brand-title">DISTRITO<em>Streaming</em></div></div>
             <div class="distrito-login-heading">
-              <h1 id="registerTitle" tabindex="-1">Crea tu cuenta</h1>
-              <p>Regístrate para comprar y gestionar tus servicios de streaming.</p>
+              <h1 id="registerTitle" tabindex="-1">Crear una cuenta</h1>
+              <p>Completa tus datos para empezar a comprar servicios de streaming.</p>
             </div>
             <form class="distrito-register" onsubmit="event.preventDefault();register()">
               <label>Nombre completo<input required id="regName" autocomplete="name"></label>
@@ -2862,19 +2863,9 @@
           </div>
         </section>
       </main>`;
+      applyDistritoTheme();
     }
 
-    async function playDistritoIntro(button){
-      const video=$("#distritoIntro");
-      video.controls=true;
-      try{
-        await video.play();
-        button.hidden=true;
-        video.focus();
-      }catch{
-        button.textContent="Reintentar presentación";
-      }
-    }
     function showRegister(){
       $("#registerSuccess").hidden=true;
       $("#loginForm").style.display="none";
@@ -3115,51 +3106,39 @@
     }
 
     async function login(){
-      const btn=$("#loginBtn");
+      const btn=$("#loginBtn"), error=$("#loginError");
+      if(btn.disabled) return;
+      const email=$("#email").value.trim(), password=$("#password").value;
+      if(!email || !password) return;
+      error.hidden=true;
+      btn.disabled=true;
+      btn.querySelector(".btn-text").textContent="Entrando…";
       try{
-        const email=$("#email").value.trim(), password=$("#password").value;
-        if(!email || !password) return toast("Ingresa correo y contraseña","bad");
-        btn?.classList.add("loading");
-        showLoading("Iniciando sesión...", "login");
-        setLoadingProgress("Verificando credenciales...", 15);
-
-        // El backend /login ya detecta bloqueo/estado; no hace falta una llamada extra
         const res=await api("login",{method:"POST",body:JSON.stringify({email,password})});
-        setLoadingProgress("Cargando tu información...", 55);
-
-        // Si el Edge Function devolvió blocked:true
-        if(res.blocked){showBlockedModal();return}
-
-        token=res.token || res.session; localStorage.dsAuthed="1"; state.user=res.user;
-        if(state.user.status==="Bloqueado"||state.user.status==="Inactivo"){
-          token=""; localStorage.removeItem("dsAuthed"); state.user=null;
+        if(res.blocked || ["Bloqueado","Inactivo"].includes(res.user?.status)){
           showBlockedModal();
           return;
         }
-        if($("#rememberMe")?.checked){localStorage.dsRememberEmail=email}else{localStorage.removeItem("dsRememberEmail")}
-        setLoadingProgress("Cargando tu panel...", 70);
+        token=res.token || res.session;
+        state.user=res.user;
+        if($("#rememberMe")?.checked) localStorage.dsRememberEmail=email;
+        else localStorage.removeItem("dsRememberEmail");
         await boot(true);
+        localStorage.dsAuthed="1";
       }catch(e){
-        // IMPORTANTE: solo mostrar "cuenta bloqueada" si el SERVIDOR lo confirmó
-        // (flag blocked:true en la respuesta) o el mensaje es EXACTAMENTE el de
-        // bloqueo. Antes se usaba msg.includes("bloqueado"), que también casaba
-        // con la palabra "bloqueador de anuncios" del aviso de conexión y mostraba
-        // el modal de CUENTA BLOQUEADA cuando en realidad fallaba la conexión.
-        const msg=(e.message||"");
-        const esBloqueoReal = !!e.blocked || /bloqueada por un administrador/i.test(msg) || /(account|user|cuenta).*(blocked|banned)/i.test(msg);
-        if(esBloqueoReal){
-          showBlockedModal();
-        }else{
-          // Resaltar el campo que fallo (si el API devuelve 'field')
-          const fld = e.field || "";
-          $("#email")?.classList.remove("field-error");
-          $("#password")?.classList.remove("field-error");
-          if(fld==="email"){ $("#email")?.classList.add("field-error"); }
-          else if(fld==="password"){ $("#password")?.classList.add("field-error"); }
-          toast(e.message||"Correo o contraseña incorrectos","bad");
+        token="";
+        state.user=null;
+        localStorage.removeItem("dsAuthed");
+        if(e.blocked || /bloqueada por un administrador/i.test(e.message||"")) showBlockedModal();
+        else {
+          error.textContent=e.message || "Revisa el correo y la contraseña.";
+          error.hidden=false;
+          if(e.field==="email" || e.field==="password") document.getElementById(e.field)?.focus();
         }
+      }finally{
+        btn.disabled=false;
+        btn.querySelector(".btn-text").textContent="Entrar";
       }
-      finally{btn?.classList.remove("loading");hideLoading()}
     }
     function showSessionWelcome(){
       const name=String(state.user?.name || "").trim().split(/\s+/)[0];
@@ -3176,7 +3155,7 @@
     async function boot(welcome=false, background=false){
       const initial=!$("#appView");
       const sessionUser=state.user?.id;
-      if(initial) showLoading("Cargando tu panel...", "boot");
+      if(initial && !welcome) showLoading("Entrando…", "boot");
       try{
         const res=await api("bootstrap");
         if(!initial && state.user?.id!==sessionUser) return;
@@ -3195,20 +3174,11 @@
           }
           return;
         }
-        // Marca de versión: al desplegar una versión nueva se avisa con un toast
-        // (evita el "no veo ningún cambio" por caché del navegador/PWA).
-        const APP_VERSION = "2026.11.28-operacion-admin";
-        const prevVer = localStorage.getItem("dsVersion");
-        if(prevVer && prevVer !== APP_VERSION){
-          setTimeout(()=>toast("Administración actualizada","ok"), 1200);
-        }
-        localStorage.setItem("dsVersion", APP_VERSION);
-        // REALTIME: conectar socket de reportes (config llega en el bootstrap)
         try { if (typeof window.startReportsRealtime === "function") window.startReportsRealtime(); } catch(_){}
-        // La app se pinta DESPUÉS de que el loader se desvanece: así su animación
-        // de entrada (pageIn) ocurre a la vista y la transición es un crossfade
-        // suave en lugar de un corte seco con la pantalla ya estática.
-        hideLoading(()=>{ renderApp(); if(welcome) showSessionWelcome(); else checkBalanceAlerts(); }, true);
+        if(welcome){
+          renderApp();
+          showSessionWelcome();
+        }else hideLoading(()=>{ renderApp(); checkBalanceAlerts(); });
         // Suscribirse a push si el permiso ya fue concedido (no molesta al usuario)
         ensurePushEnabled();
         // Si la app se abrió desde una notificación (?view=...), navegar a esa vista
@@ -3217,9 +3187,11 @@
           window.history.replaceState({},'',window.location.pathname);
           setTimeout(()=>{ if(state && state.user && navItems().some(([v])=>v===gv)) setView(gv); },400);
         }
-      }catch(e){ if(initial) hideLoading(); throw e; }
+      }catch(e){ if(initial && !welcome) hideLoading(); throw e; }
     }
     async function logout(){
+      closeUserMenu();
+      closeAlerts();
       try{await api("logout",{method:"POST"})}catch(e){/* best effort: limpiar sesion local igualmente */}
       try{ if(typeof window.stopReportsRealtime==="function") window.stopReportsRealtime(); }catch(_){}
       localStorage.removeItem("dsAuthed");
@@ -3343,6 +3315,8 @@
       const changed=state.view!==view;
       state.view=view;
       closeMoreSheet();
+      closeUserMenu();
+      closeAlerts();
       renderApp();
       if(changed){
         $(".main")?.scrollTo(0,0);
@@ -3361,7 +3335,7 @@
       return "";
     }
     function renderApp(){
-      document.body.className = localStorage.dsDark === "1" ? "dark" : "";
+      applyDistritoTheme();
       if(!state.user) return renderLogin();
       const u=state.user;
       // Si el shell ya está montado (cambio de sección o refresco de datos),
@@ -3378,22 +3352,14 @@
         document.querySelectorAll("#navMoreToggle, #mobMoreBtn").forEach(b=>{
           b.classList.toggle("active", isMoreView(state.view)||state.view==="management");
         });
+        updateNotificationBadge();
         afterRender();
         return;
-      }
-      let notifCount=0;
-      if(isAdmin()){
-        notifCount+=state.topups.filter(t=>t.status==="Pendiente").length;
-        notifCount+=state.reports.filter(r=>r.status!=="Resuelto").length;
-        notifCount+=state.products.filter(p=>Number(p.stock||0)<=2&&(p.status==="Activo"||!p.status)).length;
-      } else {
-        notifCount+=state.reports.filter(r=>r.status!=="Resuelto").length;
-        notifCount+=state.orders.filter(o=>{const left=daysLeft(o.expires_at);return left!==null&&left>=0&&left<=3}).length;
       }
       $("#root").innerHTML = `<div class="app app-bg">
         <style id="navLayerCss">${NAV_LAYER_CSS}</style>
         <aside class="side">
-          <div class="side-brand"><img src="${ASSETS}${localStorage.dsDark==='1'?'distrito-angel-blue-v1.png':'distrito-angel.jpeg'}" alt="Distrito" onerror="this.onerror=null;this.src='${ASSETS}distrito-login-hero.png';this.onerror=function(){this.style.display='none';}"><div><b>Distrito</b><em>Streaming</em></div></div>
+          <div class="side-brand"><img src="assets/distrito-marca.svg" alt=""><div><b>Distrito</b><em>Streaming</em></div></div>
           <div class="nav-title">${isAdmin()?"Administración":isReseller()?"Revendedor":"Mi cuenta"}</div>
           <nav class="nav" aria-label="Menú principal">
             ${navPrimary().map(it=>navItemBtn(it,"")).join("")}
@@ -3423,37 +3389,39 @@
               <div class="user-header">
                 ${isReseller() ? `<div class="role-badge reseller">🏷️ REVENDEDOR</div>` : ""}
                 ${isClient() ? `<div class="role-badge client">👤 CLIENTE</div>` : ""}
-                <button class="header-icon-btn" onclick="toggleAlerts(event)" title="Notificaciones">
+                <button class="header-icon-btn" id="notificationButton" onclick="toggleAlerts(event)" title="Notificaciones" aria-label="Notificaciones" aria-expanded="false" aria-controls="alerts">
                   ${icons.bell}
-                  ${notifCount > 0 ? `<span class="notice-dot" style="position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;font-size:10px">${notifCount}</span>` : ""}
+                  <span class="notice-dot distrito-notice-count" hidden></span>
                 </button>
                 ${!isAdmin()?`<button class="header-balance" onclick="openTopup()" title="Saldo - Click para recargar">
                   ${icons.wallet}
                   <span>${money(u.balance)}</span>
                 </button>`:""}
                 <div style="position:relative">
-                  <button class="user-avatar-btn" onclick="toggleUserMenu(event)" title="Mi cuenta" aria-label="Mi cuenta" style="background:transparent;border:none;padding:0">${getAvatarDisplay(u.name, 40)}${isAdmin()?'<span>Mi cuenta</span>':""}</button>
-                  <div class="user-dropdown" id="userDropdown">
-                    <button class="user-dropdown-item" onclick="openAvatarPicker()">
+                  <button class="user-avatar-btn" onclick="toggleUserMenu(event)" title="Mi cuenta" aria-label="Mi cuenta" aria-controls="userDropdown" aria-expanded="false" style="background:transparent;border:none;padding:0">${getAvatarDisplay(u.name, 40)}${isAdmin()?'<span>Mi cuenta</span>':""}</button>
+                  <div class="user-dropdown distrito-account-menu" id="userDropdown" aria-label="Mi cuenta">
+                    <div class="distrito-account-label"><strong>${esc(u.name || "Mi cuenta")}</strong><small>${esc(u.role || "")}</small></div>
+                    <button class="user-dropdown-item" onclick="closeUserMenu();openAvatarPicker()">
                       <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg>
                       Cambiar Avatar
                     </button>
-                    <button class="user-dropdown-item" onclick="openProfile()">
+                    <button class="user-dropdown-item" onclick="closeUserMenu();openProfile()">
                       <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                       Mi Cuenta
                     </button>
-                    <button class="user-dropdown-item" onclick="openChangePassword()">
+                    <button class="user-dropdown-item" onclick="closeUserMenu();openChangePassword()">
                       <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                       Cambiar contraseña
                     </button>
-                    <button class="user-dropdown-item" onclick="openQrCode();document.getElementById('userDropdown')?.classList.remove('show')">
+                    <button class="user-dropdown-item" onclick="closeUserMenu();openQrCode()">
                       <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="3" height="3"/><line x1="21" y1="14" x2="21" y2="14.01"/><line x1="14" y1="21" x2="14" y2="21.01"/><line x1="21" y1="21" x2="21" y2="21.01"/><line x1="21" y1="17.5" x2="21" y2="17.5"/><line x1="17.5" y1="21" x2="17.5" y2="21"/></svg>
                       Mi QR y link de invitación
                     </button>
-                    <button class="user-dropdown-item" id="pushToggleItem" onclick="togglePush()" title="Recibe avisos de recargas, reportes y ventas">
+                    <button class="user-dropdown-item" id="pushToggleItem" aria-label="Preferencias de avisos" onclick="togglePush()" title="Recibe avisos de recargas, reportes y ventas">
                       <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
                       <span id="pushToggleLabel">Notificaciones</span>
                     </button>
+                    <button type="button" class="user-dropdown-item" data-theme-control onclick="toggleDark()">Tema</button>
                     <div class="user-dropdown-divider"></div>
                     <button class="user-dropdown-item danger" onclick="logout()">
                       <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -3467,6 +3435,8 @@
           <div id="appView">${renderView()}</div>
         </main>
       </div>`;
+      applyDistritoTheme();
+      updateNotificationBadge();
       afterRender();
     }
     // ─── ESTADOS DE VISTA (carga / error / vacío) ───
@@ -3848,7 +3818,7 @@
       const name=String(state.user?.name||"").trim().split(/\s+/)[0];
       const metrics=[
         [icons.orders,"Ventas activas",active,"Órdenes vigentes","openSalesStatus('active')"],
-        [icons.users,"Usuarios activos",activeUsers,`${state.users.length} registrados en total`,"setView('users')"],
+        [icons.users,"Usuarios activos",activeUsers,`${state.users.length} registrados en total`,"openActiveUsers()"],
         [icons.wallet,"Recargas por aprobar",pendingTopups,"Pagos pendientes de revisión","openPendingTopups()"],
         [icons.history,"Cuentas por vencer",expiring,"En los próximos 7 días","openSalesStatus('expiring')"]
       ];
@@ -6907,18 +6877,18 @@
       finally{hideLoading()}
     }
     // ─── USUARIOS ──────────────────────────────────────
-    let usersTab="clientes";
+    let usersTab="todos";
     function getFilteredUsers(){
       const roleMap={administradores:"Administrador",revendedores:"Revendedor",clientes:"Cliente"};
-      const targetRole=roleMap[usersTab]||"Cliente";
+      const targetRole=roleMap[usersTab];
+      const normalize=value=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+      const query=normalize(userSearchQuery.trim());
       return state.users.filter(u=>{
-        const hit=(`${u.id||""} ${u.username||u.name} ${u.name} ${u.email}`).toLowerCase().includes(userSearchQuery.toLowerCase());
+        const hit=normalize(`${u.id||""} ${u.username||""} ${u.name||""} ${u.email||""}`).includes(query);
         let filterHit=true;
         if(userRoleFilter==="Activo") filterHit=(u.status||"Activo")==="Activo";
-        else if(userRoleFilter==="Inactivo") filterHit=u.status==="Inactivo";
-        else if(userRoleFilter==="Revendedor") filterHit=u.role==="Revendedor";
-        else if(userRoleFilter==="Cliente") filterHit=u.role==="Cliente";
-        const tabHit=u.role===targetRole;
+        else if(userRoleFilter!=="Todos") filterHit=u.status===userRoleFilter;
+        const tabHit=!targetRole || (u.role||"Cliente")===targetRole;
         return hit && filterHit && tabHit;
       });
     }
@@ -6985,167 +6955,59 @@
       }).join('');
     }
 
+    function openActiveUsers(){
+      usersTab="todos";
+      userRoleFilter="Activo";
+      userSearchQuery="";
+      userPage=1;
+      setView("users");
+    }
     function users(){
-      const admins=state.users.filter(u=>u.role==="Administrador").length;
-      const resellers=state.users.filter(u=>u.role==="Revendedor").length;
-      const clients=state.users.filter(u=>u.role==="Cliente").length;
-      const total=state.users.length;
-      const registered=state.users.filter(u=>(u.status||"Activo")==="Activo").length;
-      const blocked=state.users.filter(u=>u.status==="Inactivo").length;
-      return `
-            <!-- Stats de Usuarios Premium -->
-      <section class="users-stats">
-        <div class="users-stats-inner">
-          <div class="stat-card client" onclick="setUsersTab('clientes')">
-            <div class="stat-icon">
-              <svg viewBox="0 0 24 24" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-            </div>
-            <div class="stat-value">${clients}</div>
-            <div class="stat-label">Clientes</div>
-          </div>
-          <div class="stat-card reseller" onclick="setUsersTab('revendedores')">
-            <div class="stat-icon">
-              <svg viewBox="0 0 24 24" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            </div>
-            <div class="stat-value">${resellers}</div>
-            <div class="stat-label">Revendedores</div>
-          </div>
-          <div class="stat-card admin" onclick="setUsersTab('administradores')">
-            <div class="stat-icon">
-              <svg viewBox="0 0 24 24" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            </div>
-            <div class="stat-value">${admins}</div>
-            <div class="stat-label">Administradores</div>
-          </div>
-          <div class="stat-card total">
-            <div class="stat-icon">
-              <svg viewBox="0 0 24 24" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            </div>
-            <div class="stat-value">${state.users.length}</div>
-            <div class="stat-label">Total</div>
+      const roles=[["todos","Todos"],["clientes","Clientes"],["revendedores","Revendedores"],["administradores","Administradores"]];
+      return `<section class="card distrito-directory">
+        <header class="distrito-directory-head"><div><h1>Usuarios</h1><p>Busca una cuenta para consultar su saldo y gestionar su acceso.</p></div>
+          <div class="distrito-sale-actions"><button type="button" class="distrito-control" onclick="openShareLinks()">Invitar</button><button type="button" class="distrito-control distrito-directory-new" onclick="openCreateUser()">Nuevo usuario</button></div>
+        </header>
+        <div class="distrito-directory-tools">
+          <div class="distrito-filter-tray" aria-label="Filtrar por rol">${roles.map(([key,label])=>`<button type="button" data-user-role="${key}" aria-pressed="${key===usersTab}" onclick="setUsersTab('${key}')">${label}</button>`).join("")}</div>
+          <div class="distrito-directory-search">
+            <label>Buscar<input type="search" id="userSearch" oninput="filterUsers()" value="${esc(userSearchQuery)}" placeholder="Nombre, correo o ID"></label>
+            <label>Estado<select id="userRoleFilter" onchange="filterUsers()">${["Todos","Activo","Inactivo","Bloqueado","Suspendido"].map(status=>`<option ${userRoleFilter===status?"selected":""}>${status}</option>`).join("")}</select></label>
           </div>
         </div>
-      </section>
-
-
-
-      
-      <section class="card" style="padding:0;overflow:hidden">
-        <div style="padding:20px 24px;border-bottom:1px solid var(--line)">
-          <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
-            <div>
-              <div style="font-size:10px;font-weight:800;color:var(--blue);text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px">ADMINISTRACION DE ACCESOS</div>
-              <h2 style="margin:0;font-size:20px;font-weight:900">${usersTab==="administradores"?"Usuarios Administradores":usersTab==="revendedores"?"Usuarios Revendedores":"Usuarios Clientes"}</h2>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button onclick="openShareLinks()" style="padding:10px 16px;border:1.5px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font-weight:700;font-size:12px;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:6px" onmouseover="this.style.borderColor='rgba(8,119,255,.3)'" onmouseout="this.style.borderColor="var(--line)"">
-                <svg viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2" width="14" height="14"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-                Copiar enlace
-              </button>
-              <button onclick="openCreateUser()" style="padding:10px 16px;border:0;border-radius:10px;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;font-weight:800;font-size:12px;cursor:pointer;transition:all .15s;box-shadow:0 4px 16px rgba(102,126,234,.25);display:flex;align-items:center;gap:6px" onmouseover="this.style.transform='translateY(-1px)'" onmouseout="this.style.transform=""">
-                <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" width="14" height="14"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
-                Nuevo usuario
-              </button>
-            </div>
-          </div>
-          <div style="display:flex;gap:0;border-bottom:2px solid var(--line)">
-             <button onclick="setUsersTab('clientes')" style="flex:1;padding:12px 16px;border:0;border-bottom:2px solid ${usersTab==="clientes"?"#10b981":"transparent"};margin-bottom:-2px;background:transparent;color:${usersTab==="clientes"?"#10b981":"var(--muted)"};font-weight:800;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .15s">
-               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-               Clientes <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:${usersTab==="clientes"?"rgba(16,185,129,.15)":"rgba(16,185,129,.08)"};color:#10b981">${clients}</span>
-             </button>
-             <button onclick="setUsersTab('revendedores')" style="flex:1;padding:12px 16px;border:0;border-bottom:2px solid ${usersTab==="revendedores"?"var(--blue)":"transparent"};margin-bottom:-2px;background:transparent;color:${usersTab==="revendedores"?"var(--blue)":"var(--muted)"};font-weight:800;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .15s">
-               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
-               Revendedores <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:${usersTab==="revendedores"?"rgba(8,119,255,.15)":"rgba(8,119,255,.08)"};color:#0877ff">${resellers}</span>
-             </button>
-             <button onclick="setUsersTab('administradores')" style="flex:1;padding:12px 16px;border:0;border-bottom:2px solid ${usersTab==="administradores"?"#f59e0b":"transparent"};margin-bottom:-2px;background:transparent;color:${usersTab==="administradores"?"#f59e0b":"var(--muted)"};font-weight:800;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .15s">
-               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-               Administradores <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:${usersTab==="administradores"?"rgba(245,158,11,.15)":"rgba(245,158,11,.08)"};color:#f59e0b">${admins}</span>
-             </button>
-          </div>
-        </div>
-        <div style="padding:16px 20px;border-bottom:1px solid var(--line);background:linear-gradient(135deg,rgba(102,126,234,.03),rgba(118,75,162,.02))">
-          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-            <div style="flex:1;min-width:240px;position:relative">
-              <svg viewBox="0 0 24 24" fill="none" stroke="#667eea" stroke-width="2" width="18" height="18" style="position:absolute;left:14px;top:50%;transform:translateY(-50%);opacity:.7"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-               <input id="userSearch" oninput="debouncedFilterUsers()" value="${userSearchQuery}" placeholder="Buscar por ID, usuario, nombre o correo..." style="width:100%;padding:12px 14px 12px 44px;border:2px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);font-size:13px;transition:all .2s" onfocus="this.style.borderColor="#667eea";this.style.boxShadow='0 0 0 3px rgba(102,126,234,.1)'" onblur="this.style.borderColor="var(--line)";this.style.boxShadow='none'">
-             </div>
-             <select id="userRoleFilter" onchange="filterUsers()" style="padding:12px 16px;border:2px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;transition:all .2s;min-width:140px" onfocus="this.style.borderColor="#667eea"" onblur="this.style.borderColor="var(--line)"">
-               <option value="Todos" ${userRoleFilter==="Todos"?"selected":""}>Todos los estados</option><option value="Activo" ${userRoleFilter==="Activo"?"selected":""}>Activos</option><option value="Inactivo" ${userRoleFilter==="Inactivo"?"selected":""}>Inactivos</option>
-             </select>
-          </div>
-        </div>
-        <!-- Tarjetas de Usuario -->
-        <div id="usersCardsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px;padding:16px">
-          ${(() => {
-            const filtered = getFilteredUsers();
-            const paginated = paginate(filtered, userPage, 20);
-            if (!paginated.items.length) {
-              return `<div style="grid-column:1/-1">${stateEmpty("👥", "No hay usuarios", "Los usuarios creados aparecerán aquí.")}</div>`;
-            }
-            return paginated.items.map((u, i) => {
-              const isBlocked = u.status === "Bloqueado";
-              const isInactive = u.status === "Inactivo";
-              const role = u.role || "Cliente";
-              const roleColor = role === "Administrador" ? "#f59e0b" : role === "Revendedor" ? "#667eea" : "#10b981";
-              const avatarBg = role === "Administrador" ? "linear-gradient(135deg,#f59e0b,#d97706)" : role === "Revendedor" ? "linear-gradient(135deg,#667eea,#764ba2)" : "linear-gradient(135deg,#10b981,#059669)";
-              const statusColor = isBlocked ? "#8b5cf6" : isInactive ? "#ef4444" : "#10b981";
-              const statusBg = isBlocked ? "rgba(139,92,246,.15)" : isInactive ? "rgba(239,68,68,.12)" : "rgba(16,185,129,.15)";
-              const statusText = isBlocked ? "🔒 Bloqueado" : isInactive ? "❌ Inactivo" : "✅ Activo";
-              const balance = Number(u.balance || 0);
-              const userOrders = state.orders.filter(o => o.user_id === u.id);
-              const ordersCount = userOrders.length;
-              const spent = userOrders.reduce((s,o) => s + Number(o.amount || o.total || 0), 0);
-              const topupsCount = (state.topups||[]).filter(t => t.user_id === u.id && t.status === "Aprobada").length;
-              const delay = Math.min(i, 10) * 40;
-              return '<div class="user-card-item" style="background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;cursor:pointer;transition:all .25s cubic-bezier(.2,.8,.2,1);animation:userCardIn .4s cubic-bezier(.2,.8,.2,1) both;animation-delay:' + delay + 'ms;border-color:' + roleColor + '40" data-user-id="' + u.id + '">' +
-                '<div style="display:flex;align-items:center;gap:14px">' +
-                  '<div style="position:relative;width:52px;height:52px;border-radius:14px;background:' + avatarBg + ';color:#fff;display:grid;place-items:center;font-weight:900;font-size:20px;flex-shrink:0;box-shadow:0 6px 16px ' + roleColor + '55">' + (u.name || "?").charAt(0).toUpperCase() +
-                    '<div style="position:absolute;bottom:-2px;right:-2px;width:14px;height:14px;border-radius:50%;background:' + statusColor + ';border:2px solid var(--panel)"></div>' +
-                  '</div>' +
-                  '<div style="flex:1;min-width:0">' +
-                    '<div style="font-size:14px;font-weight:800;color:var(--text);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (u.name || 'Usuario') + '</div>' +
-                    '<div style="font-size:11px;color:var(--muted);margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (u.email || '') + '</div>' +
-                    '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
-                      '<span style="display:inline-flex;padding:2px 8px;border-radius:20px;font-size:9px;font-weight:700;background:' + roleColor + '15;color:' + roleColor + ';border:1px solid ' + roleColor + '30">' + role + '</span>' +
-                      '<span style="display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:20px;font-size:9px;font-weight:700;background:' + statusBg + ';color:' + statusColor + '">' + statusText + '</span>' +
-                    '</div>' +
-                  '</div>' +
-                  '<div style="text-align:right;flex-shrink:0">' +
-                    '<div style="font-size:16px;font-weight:900;color:var(--blue)">$' + balance.toLocaleString('es-CO') + '</div>' +
-                    '<div style="font-size:10px;color:var(--muted)">Saldo</div>' +
-                  '</div>' +
-                '</div>' +
-                '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">' +
-                  '<div style="text-align:center"><div style="font-size:15px;font-weight:900;color:var(--text)">' + ordersCount + '</div><div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em">Compras</div></div>' +
-                  '<div style="text-align:center"><div style="font-size:15px;font-weight:900;color:#ef4444">$' + spent.toLocaleString('es-CO') + '</div><div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em">Gastado</div></div>' +
-                  '<div style="text-align:center"><div style="font-size:15px;font-weight:900;color:#10b981">' + topupsCount + '</div><div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em">Recargas</div></div>' +
-                '</div>' +
-                '<div style="margin-top:12px;padding:8px 14px;background:linear-gradient(135deg,#667eea,#764ba2);border-radius:10px;font-size:11px;font-weight:700;color:#fff;text-align:center;box-shadow:0 4px 12px rgba(102,126,234,.3)">Gestionar →</div>' +
-              '</div>';
-            }).join('');
-          })()}
-        </div>
-         ${(() => {
-           const filtered=getFilteredUsers();
-           return filtered.length>0?paginationHTML(filtered, userPage, 20, "renderUsersPage"):"";
-         })()}
-       </section>`;
-     }
-     function setUsersTab(tab){
-       usersTab = tab;
-       userPage = 1;
-       renderApp();
-     }
-     function filterUsers(){
-       userSearchQuery = $("#userSearch")?.value || "";
-       userRoleFilter = $("#userRoleFilter")?.value || "Todos";
-       userPage = 1;
-       renderApp();
-     }
-     function renderUsersPage(page){
-       userPage = page;
-       renderApp();
-     }
+        <div id="usersResults">${renderUserDirectory()}</div>
+      </section>`;
+    }
+    function renderUserDirectory(){
+      const all=getFilteredUsers();
+      userPage=Math.min(userPage,Math.max(1,Math.ceil(all.length/20)));
+      const page=paginate(all,userPage,20);
+      return `<p class="distrito-directory-count" role="status">${all.length} ${all.length===1?"usuario":"usuarios"}</p>
+        ${page.items.length?`<div class="distrito-directory-list">${page.items.map(u=>`<article class="distrito-user-row">
+          <span class="distrito-user-initial" aria-hidden="true">${esc((u.name||u.email||"?").charAt(0).toUpperCase())}</span>
+          <div class="distrito-user-name"><strong>${esc(u.name||"Usuario")}</strong><small>${esc(u.email||"Sin correo")}</small></div>
+          <span class="distrito-user-role">${esc(u.role||"Cliente")}</span>
+          <span class="distrito-user-status" data-active="${(u.status||"Activo")==="Activo"}">${esc(u.status||"Activo")}</span>
+          <span class="distrito-user-balance"><small>Saldo</small>${money(u.balance||0)}</span>
+          <button type="button" class="distrito-control" data-user-id="${esc(u.id)}" onclick="openUserModal(this.dataset.userId)">Gestionar<span class="distrito-sr-only"> a ${esc(u.name||u.email||"este usuario")}</span></button>
+        </article>`).join("")}</div>`:stateEmpty("","Sin usuarios para este filtro","Prueba otro nombre o cambia el rol o estado.")}`
+        + (all.length>20?paginationHTML(all,userPage,20,"renderUsersPage"):"");
+    }
+    function setUsersTab(tab){
+      usersTab=tab;
+      document.querySelectorAll("[data-user-role]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.userRole===tab)));
+      renderUsersPage(1);
+    }
+    function filterUsers(){
+      userSearchQuery=$("#userSearch")?.value || "";
+      userRoleFilter=$("#userRoleFilter")?.value || "Todos";
+      renderUsersPage(1);
+    }
+    function renderUsersPage(page){
+      userPage=page;
+      const results=$("#usersResults");
+      if(results) results.innerHTML=renderUserDirectory();
+    }
     function userRow(u){
       const isProtected=u.email==="vargasblancobrayan@gmail.com";
       const userStatus=u.status||"Activo";
@@ -7220,38 +7082,38 @@
       const avatarBg=role==="Administrador"?"#f59e0b":role==="Revendedor"?"#667eea":"#10b981";
       const balance=u.balance||0;
       const margin=u.margin||0;
-      const statusText=isBlocked?"🔒 Bloqueado":"✅ Activo";
-      const statusColor=isBlocked?"#8b5cf6":"#10b981";
+      const statusText=esc(u.status || "Activo");
+      const statusColor=(!u.status||u.status==="Activo")?"#067455":"#9f3434";
       const blockBtn=isBlocked?"Desbloquear":"Bloquear";
       const blockAct=isBlocked?"unblockUser":"blockUser";
       const blockIcon=isBlocked?'<path d="M7 11V7a5 5 0 0 1 9.9-1"/>':'<path d="M7 11V7a5 5 0 0 1 10 0v4"/>';
       const uid=u.id.replace(/'/g,"\\'");
-      const uname=u.name.replace(/'/g,"\\'");
+      const uname=String(u.name||"").replace(/'/g,"\\'");
       
       openModal(
         '<div style="font-family:system-ui,-apple-system,sans-serif">'+
-          '<div style="background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);padding:32px 24px 24px;text-align:center;border-radius:16px 16px 0 0;position:relative">'+
+          '<div style="background:#1a2434;padding:32px 24px 24px;text-align:center;border-radius:16px 16px 0 0;position:relative">'+
             '<button onclick="closeModal()" style="position:absolute;top:16px;right:16px;width:36px;height:36px;border-radius:50%;border:none;background:rgba(255,255,255,.2);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center">×</button>'+
-            '<div style="width:72px;height:72px;border-radius:50%;background:'+avatarBg+';margin:0 auto 16px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:bold;color:#fff;box-shadow:0 4px 20px rgba(0,0,0,.2);border:4px solid rgba(255,255,255,.3)">'+(u.name||"?").charAt(0).toUpperCase()+'</div>'+
+            '<div style="width:72px;height:72px;border-radius:50%;background:'+avatarBg+';margin:0 auto 16px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:bold;color:#fff;box-shadow:0 4px 20px rgba(0,0,0,.2);border:4px solid rgba(255,255,255,.3)">'+esc((u.name||"?").charAt(0).toUpperCase())+'</div>'+
             '<h2 style="margin:0 0 4px;color:#fff;font-size:22px;font-weight:700">'+esc(u.name||"Usuario")+'</h2>'+
-            '<p style="margin:0;color:rgba(255,255,255,.8);font-size:13px">'+(u.email||"")+'</p>'+
+            '<p style="margin:0;color:rgba(255,255,255,.8);font-size:13px">'+esc(u.email||"")+'</p>'+
             '<div style="display:flex;gap:8px;justify-content:center;margin-top:16px">'+
-              '<span style="background:'+roleColor+';color:#fff;padding:6px 14px;border-radius:20px;font-size:11px;font-weight:700">'+role+'</span>'+
+              '<span style="background:'+roleColor+';color:#fff;padding:6px 14px;border-radius:20px;font-size:11px;font-weight:700">'+esc(role)+'</span>'+
               '<span style="background:'+statusColor+';color:#fff;padding:6px 14px;border-radius:20px;font-size:11px;font-weight:700">'+statusText+'</span>'+
             '</div>'+
           '</div>'+
-          '<div style="display:grid;grid-template-columns:repeat(3,1fr);background:#1a1a2e;padding:16px;gap:1px">'+
-            '<div style="background:#16213e;padding:14px;text-align:center">'+
+          '<div style="display:grid;grid-template-columns:repeat(3,1fr);background:var(--panel);padding:16px;gap:1px">'+
+            '<div style="background:var(--soft);padding:14px;text-align:center">'+
               '<div style="color:#667eea;font-size:18px;font-weight:800">$'+balance.toLocaleString('es-CO')+'</div>'+
-              '<div style="color:rgba(255,255,255,.5);font-size:10px;text-transform:uppercase;margin-top:2px">Saldo</div>'+
+              '<div style="color:var(--muted);font-size:10px;text-transform:uppercase;margin-top:2px">Saldo</div>'+
             '</div>'+
-            '<div style="background:#16213e;padding:14px;text-align:center">'+
+            '<div style="background:var(--soft);padding:14px;text-align:center">'+
               '<div style="color:'+roleColor+';font-size:18px;font-weight:800">'+margin+'%</div>'+
-              '<div style="color:rgba(255,255,255,.5);font-size:10px;text-transform:uppercase;margin-top:2px">Margen</div>'+
+              '<div style="color:var(--muted);font-size:10px;text-transform:uppercase;margin-top:2px">Margen</div>'+
             '</div>'+
-            '<div style="background:#16213e;padding:14px;text-align:center">'+
+            '<div style="background:var(--soft);padding:14px;text-align:center">'+
               '<div style="color:#fff;font-size:14px;font-weight:800">'+(u.id||"").slice(0,8)+'</div>'+
-              '<div style="color:rgba(255,255,255,.5);font-size:10px;text-transform:uppercase;margin-top:2px">ID</div>'+
+              '<div style="color:var(--muted);font-size:10px;text-transform:uppercase;margin-top:2px">ID</div>'+
             '</div>'+
           '</div>'+
           '<div style="padding:20px;background:var(--panel)">'+
@@ -9070,32 +8932,25 @@
       if (diff < 86400) return `Hace ${Math.floor(diff/3600)}h`;
       return `Hace ${Math.floor(diff/86400)} dias`;
     }
-    function toggleDark(){
-      const isDark = localStorage.dsDark === "1";
-      // Animacion de transicion en toda la pagina
-      const overlay = document.createElement('div');
-      overlay.style.cssText = `
-        position:fixed;inset:0;z-index:9999;pointer-events:none;
-        background:${isDark ? '#fff' : '#0a0f1a'};
-        opacity:0;transition:opacity .3s ease;
-      `;
-      document.body.appendChild(overlay);
-      requestAnimationFrame(() => {
-        overlay.style.opacity = '0.3';
+    function applyDistritoTheme(){
+      const saved=localStorage.dsDark;
+      const dark=saved==="1" || (saved!=="0" && matchMedia("(prefers-color-scheme: dark)").matches);
+      document.body.classList.toggle("dark",dark);
+      document.documentElement.style.colorScheme=dark?"dark":"light";
+      $("meta[name=theme-color]")?.setAttribute("content",dark?"#11151d":"#f5f6f8");
+      document.querySelectorAll("[data-theme-control]").forEach(button=>{
+        button.textContent=dark?"Modo claro":"Modo oscuro";
       });
-      setTimeout(() => {
-        localStorage.dsDark = isDark ? "0" : "1";
-        const icon = document.getElementById('appleTouchIcon');
-        if(icon) icon.href = "assets/distrito-login-brand.png";
-        overlay.style.opacity = '0';
-        setTimeout(() => overlay.remove(), 300);
-        renderApp();
-        toast(isDark ? "Modo claro activado ☀️" : "Modo oscuro activado 🌙", "ok");
-      }, 150);
     }
-    function toggleAlerts(ev){
-      ev?.stopPropagation();
-      const panel=$("#alerts");
+    function toggleDark(){
+      localStorage.dsDark=document.body.classList.contains("dark")?"0":"1";
+      applyDistritoTheme();
+    }
+    function closeAlerts(){
+      $("#alerts")?.classList.remove("show");
+      $("#notificationButton")?.setAttribute("aria-expanded","false");
+    }
+    function getAccountAlerts(){
       const notifs=[];
       const now=Date.now();
       const h24=24*60*60*1000;
@@ -9103,40 +8958,35 @@
 
       if(isAdmin()){
         // Admin: todas las estadisticas
-        const newUsers=state.users.filter(user=>{const t=new Date(user.created_at).getTime();return now-t<h24}).length;
+        const newUsers=state.users.filter(user=>{const t=new Date(user.created_at).getTime();return t<=now && now-t<h24}).length;
         if(newUsers>0) notifs.push({type:"success",icon:"👤",title:"Nuevos Usuarios",body:`${newUsers} usuario(s) nuevo(s) hoy`,action:"setView('users')",urgent:false});
         
         const pending=state.topups.filter(t=>t.status==="Pendiente");
-        if(pending.length>0) notifs.push({type:"warning",icon:"💰",title:"Recargas Pendientes",body:`${pending.length} recarga(s) - $${pending.reduce((s,t)=>s+Number(t.amount||0),0).toLocaleString("es-CO")}`,action:"setView('payments')",urgent:true});
+        if(pending.length>0) notifs.push({type:"warning",icon:"💰",title:"Recargas Pendientes",body:`${pending.length} recarga(s) - $${pending.reduce((s,t)=>s+Number(t.amount||0),0).toLocaleString("es-CO")}`,action:"openPendingTopups()",urgent:true});
         
-        const openR=state.reports.filter(r=>r.status!=="Resuelto");
+        const openR=state.reports.filter(r=>!["Resuelto","Rechazado"].includes(r.status));
         if(openR.length>0) notifs.push({type:"danger",icon:"🚨",title:"Reportes Abiertos",body:`${openR.length} reporte(s) esperando solucion`,action:"setView('reports')",urgent:true});
         
         const conInfoNueva=state.reports.filter(r=>r.client_reply&&r.status!=="Resuelto"&&r.status!=="Rechazado");
         if(conInfoNueva.length>0) notifs.push({type:"warning",icon:"💬",title:"Nueva info del cliente",body:`${conInfoNueva.length} reporte(s) tienen respuesta del cliente por revisar`,action:"setView('reports')",urgent:true});
         
-        const newOrders=state.orders.filter(o=>{const t=new Date(o.created_at||o.expires_at).getTime();return now-t<h24}).length;
-        if(newOrders>0) notifs.push({type:"info",icon:"🛒",title:"Ventas del Dia",body:`${newOrders} compra(s) en las ultimas 24h`,action:"setView('admin')",urgent:false});
+        const expiring=state.orders.filter(o=>matchesSalesStatus(o,"expiring")).length;
+        if(expiring>0) notifs.push({icon:"◷",title:"Próximos vencimientos",body:`${expiring} cuentas vencen en los próximos 7 días`,action:"openSalesStatus('expiring')",urgent:true});
+        const newOrders=state.orders.filter(o=>{const t=new Date(o.created_at||o.expires_at).getTime();return t<=now && now-t<h24}).length;
+        if(newOrders>0) notifs.push({type:"info",icon:"🛒",title:"Ventas del Dia",body:`${newOrders} compra(s) en las ultimas 24h`,action:"openSalesStatus('all')",urgent:false});
         
         const lowStock=state.products.filter(p=>Number(p.stock||0)<=2&&(p.status==="Activo"||!p.status));
         if(lowStock.length>0) notifs.push({type:"warning",icon:"📦",title:"Stock Bajo",body:`${lowStock.length} producto(s) por terminarse`,action:"setView('store')",urgent:true});
         
-        // Estadisticas adicionales
-        const totalUsers=state.users.length;
-        const totalOrders=state.orders.length;
-        const totalRevenue=state.orders.reduce((s,o)=>s+Number(o.amount||0),0);
-        notifs.push({type:"stats",icon:"📊",title:"Resumen Total",body:`${totalUsers} usuarios | ${totalOrders} ventas | $${totalRevenue.toLocaleString("es-CO")}`,action:null,urgent:false});
-        
       } else if(isReseller()){
         // Revendedor: sus ventas y clientes
         const myOrders=state.orders.filter(o=>o.user_id===u.id||o.email===u.email);
-        const todayOrders=myOrders.filter(o=>{const t=new Date(o.created_at||o.expires_at).getTime();return now-t<h24}).length;
+        const todayOrders=myOrders.filter(o=>{const t=new Date(o.created_at||o.expires_at).getTime();return t<=now && now-t<h24}).length;
         if(todayOrders>0) notifs.push({type:"info",icon:"🛒",title:"Ventas de Hoy",body:`${todayOrders} venta(s) hoy`,action:"setView('orders')",urgent:false});
         
         const myClients=(state.network||[]).length;
         if(myClients>0) notifs.push({type:"success",icon:"👥",title:"Tu Red",body:`${myClients} cliente(s) registrado(s) en tu red`,action:"setView('home')",urgent:false});
         
-        const myRevenue=myOrders.reduce((s,o)=>s+Number(o.amount||0),0);
         const pending=state.topups.filter(t=>t.user_id===u.id||t.email===u.email).filter(t=>t.status==="Pendiente");
         if(pending.length>0) notifs.push({type:"warning",icon:"⏳",title:"Recargas Pendientes",body:`${pending.length} recarga(s) por aprobar`,action:"setView('payments')",urgent:true});
         
@@ -9147,14 +8997,10 @@
         const expiring=myOrders.filter(o=>{const left=daysLeft(o.expires_at);return left!==null&&left>=0&&left<=3}).length;
         if(expiring>0) notifs.push({type:"warning",icon:"⏰",title:"Por Vencer",body:`${expiring} cuenta(s) vencen pronto`,action:"setView('orders')",urgent:true});
         
-        // Tu resumen
-        const myTotalOrders=myOrders.length;
-        notifs.push({type:"stats",icon:"💎",title:"Tu Estadisticas",body:`${myTotalOrders} ventas totales | $${myRevenue.toLocaleString("es-CO")}`,action:null,urgent:false});
-        
       } else {
         // Cliente normal
         const myOrders=state.orders.filter(o=>o.user_id===u.id||o.email===u.email);
-        const todayOrders=myOrders.filter(o=>{const t=new Date(o.created_at||o.expires_at).getTime();return now-t<h24}).length;
+        const todayOrders=myOrders.filter(o=>{const t=new Date(o.created_at||o.expires_at).getTime();return t<=now && now-t<h24}).length;
         if(todayOrders>0) notifs.push({type:"success",icon:"✅",title:"Compra Reciente",body:`${todayOrders} compra(s) hoy`,action:"setView('orders')",urgent:false});
         
         const myReports=state.reports.filter(r=>r.user_id===u.id||r.email===u.email);
@@ -9164,79 +9010,40 @@
         const expiring=myOrders.filter(o=>{const left=daysLeft(o.expires_at);return left!==null&&left>=0&&left<=7}).length;
         if(expiring>0) notifs.push({type:"danger",icon:"⏰",title:"Cuentas por Vencer",body:`${expiring} cuenta(s) en la proxima semana`,action:"setView('orders')",urgent:true});
         
-        const active=myOrders.filter(o=>daysLeft(o.expires_at)!==null&&daysLeft(o.expires_at)>=0).length;
-        const totalSpent=myOrders.reduce((s,o)=>s+Number(o.amount||0),0);
-        notifs.push({type:"stats",icon:"🎫",title:"Tu Resumen",body:`${active} cuenta(s) activa(s) | $${totalSpent.toLocaleString("es-CO")} gastado`,action:null,urgent:false});
       }
 
-      // Colores por tipo
-      const colors={
-        danger:{border:'#ef4444',bg:'rgba(239,68,68,.1)',icon:'#ef4444'},
-        warning:{border:'#f59e0b',bg:'rgba(245,158,11,.1)',icon:'#f59e0b'},
-        success:{border:'#10b981',bg:'rgba(16,185,129,.1)',icon:'#10b981'},
-        info:{border:'#667eea',bg:'rgba(102,126,234,.1)',icon:'#667eea'},
-        stats:{border:'#667eea',bg:'rgba(102,126,234,.1)',icon:'#667eea'}
-      };
-      
-      // Header del panel
-      const roleName=isAdmin()?"Administrador":isReseller()?"Revendedor":"Cliente";
-      const roleIcon=isAdmin()?"👑":isReseller()?"🏷️":"👤";
-      
-      let html=`<div style="background:linear-gradient(135deg,#667eea,#764ba2);border-radius:14px 14px 0 0;padding:16px;margin:-12px -12px 12px -12px">
-        <div style="display:flex;justify-content:space-between;align-items:center">
-          <div>
-            <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px">
-              <span style="font-size:16px">${roleIcon}</span>
-              <span style="font-size:13px;font-weight:800;color:#fff">${roleName}</span>
-            </div>
-            <div style="font-size:10px;color:rgba(255,255,255,.7)">Panel de Notificaciones</div>
-          </div>
-          <div style="background:rgba(255,255,255,.2);border-radius:20px;padding:4px 12px">
-            <span style="font-size:12px;font-weight:800;color:#fff">${notifs.filter(n=>n.type!=='stats').length}</span>
-            <span style="font-size:10px;color:rgba(255,255,255,.7)"> alertas</span>
-          </div>
-        </div>
-      </div>`;
-      
-      // Lista de notificaciones
-      html+=`<div style="display:grid;gap:8px;max-height:400px;overflow-y:auto">`;
-      
-      if(notifs.length===0){
-        html+=`<div style="text-align:center;padding:30px">
-          <div style="font-size:48px;margin-bottom:12px">✨</div>
-          <div style="font-size:14px;font-weight:700;color:var(--text)">Todo en orden!</div>
-          <div style="font-size:11px;color:var(--muted)">No tienes notificaciones pendientes</div>
-        </div>`;
-      } else {
-        notifs.forEach(n=>{
-          const c=colors[n.type]||colors.info;
-          const urgentBadge=n.urgent?'<span style="background:#ef4444;color:#fff;font-size:8px;padding:2px 6px;border-radius:10px;font-weight:700;margin-left:6px">URGENTE</span>':'';
-          const actionStyle=n.action?'cursor:pointer':'';
-          html+=`<div onclick="${n.action?n.action+';toggleAlerts()':''}" style="display:flex;gap:12px;padding:12px;background:${c.bg};border-radius:12px;border-left:4px solid ${c.border};${actionStyle};transition:all .2s" onmouseover="this.style.transform='translateX(4px)';this.style.boxShadow='0 4px 12px rgba(0,0,0,.1)'" onmouseout="this.style.transform="";this.style.boxShadow=''">
-            <div style="width:44px;height:44px;border-radius:12px;background:${c.border};display:grid;place-items:center;flex-shrink:0">
-              <span style="font-size:22px">${n.icon}</span>
-            </div>
-            <div style="flex:1;min-width:0">
-              <div style="display:flex;align-items:center;gap:4px;margin-bottom:4px">
-                <span style="font-size:12px;font-weight:800;color:var(--text)">${n.title}</span>
-                ${urgentBadge}
-              </div>
-              <div style="font-size:11px;color:var(--muted);line-height:1.4">${n.body}</div>
-            </div>
-            ${n.action?'<div style="display:grid;place-items:center;color:var(--muted)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><polyline points="9 18 15 12 9 6"/></svg></div>':''}
-          </div>`;
-        });
-      }
-      
-      html+=`</div>`;
-      
-      panel.innerHTML=html;
-      panel.classList.toggle("show");
+      return notifs.sort((a,b)=>Number(b.urgent)-Number(a.urgent));
+    }
+    function updateNotificationBadge(){
+      const badge=$(".distrito-notice-count");
+      if(!badge || !state.user) return;
+      const count=getAccountAlerts().length;
+      badge.hidden=!count;
+      badge.textContent=count;
+    }
+    function toggleAlerts(ev){
+      ev?.stopPropagation();
+      const panel=$("#alerts");
+      if(!state.user || panel.classList.contains("show")) return closeAlerts();
+      closeUserMenu();
+      updateNotificationBadge();
+      const items=getAccountAlerts();
+      panel.innerHTML=`<div class="distrito-notice-head"><div><strong>Notificaciones</strong><small>${items.length?items.length+" tipos de avisos":"Estás al día"}</small></div><button type="button" class="distrito-control" onclick="closeAlerts();document.getElementById('notificationButton')?.focus()" aria-label="Cerrar notificaciones">×</button></div>
+        <div class="distrito-notice-list">${items.length?items.map(n=>`<button type="button" class="distrito-notice-item" onclick="closeAlerts();${n.action}"><span class="distrito-notice-icon" aria-hidden="true">${n.icon}</span><span><strong>${esc(n.title)}</strong><small>${esc(n.body)}</small></span><span aria-hidden="true">›</span></button>`).join(""):`<p>No hay avisos pendientes.</p>`}</div>`;
+      panel.classList.add("show");
+      $("#notificationButton")?.setAttribute("aria-expanded","true");
+    }
+    function closeUserMenu(){
+      $("#userDropdown")?.classList.remove("show");
+      $(".user-avatar-btn")?.setAttribute("aria-expanded","false");
     }
     function toggleUserMenu(ev){
       ev?.stopPropagation();
-      const dd=$("#userDropdown");
-      if(dd) dd.classList.toggle("show");
+      const menu=$("#userDropdown");
+      if(!menu || menu.classList.contains("show")) return closeUserMenu();
+      closeAlerts();
+      menu.classList.add("show");
+      $(".user-avatar-btn")?.setAttribute("aria-expanded","true");
     }
     // Estadisticas REALES de referidos de un usuario. Para el propio usuario
     // vienen del backend (state.referralStats); para otros (admin) se calculan
@@ -9437,9 +9244,19 @@
       document.body.appendChild(a);a.click();document.body.removeChild(a);
       toast("QR descargado","ok");
     }
+    document.addEventListener("keydown",e=>{
+      if(e.key!=="Escape") return;
+      if($("#alerts")?.classList.contains("show")){
+        closeAlerts();
+        $("#notificationButton")?.focus();
+      }else if($("#userDropdown")?.classList.contains("show")){
+        closeUserMenu();
+        $(".user-avatar-btn")?.focus();
+      }
+    });
     document.addEventListener("click",e=>{
-      if(!e.target.closest("#alerts")&&!e.target.closest(".pill"))$("#alerts")?.classList.remove("show");
-      if(!e.target.closest(".user-avatar-btn")&&!e.target.closest(".user-dropdown"))$("#userDropdown")?.classList.remove("show");
+      if(!e.target.closest("#alerts, #notificationButton")) closeAlerts();
+      if(!e.target.closest(".user-avatar-btn, .user-dropdown")) closeUserMenu();
       // Abrir modal de usuario al hacer click en tarjeta
       const card = e.target.closest(".user-card-item");
       if (card) {
@@ -9448,7 +9265,8 @@
       }
     });
     function openModal(html){
-      $("#alerts").classList.remove("show");
+      closeAlerts();
+      closeUserMenu();
       const m=$("#modal");
       m.innerHTML=`<div class="dialog">${html}</div>`;
       // innerHTML no ejecuta los <script> del modal; los re-ejecutamos en scope
@@ -9597,7 +9415,6 @@
     // Debounce para busquedas
      function debounce(fn,ms){let t;return function(...a){clearTimeout(t);t=setTimeout(()=>fn.apply(this,a),ms)}}
      const debouncedSearchReports = debounce(searchReports, 300);
-     const debouncedFilterUsers = debounce(filterUsers, 300);
 
     // ─── PUSH ──────────────────────────────────────────
     // VAPID public key: se obtiene del backend (/api/push/vapid-key) para no
@@ -9813,7 +9630,6 @@
     }
 
     // ─── INIT ──────────────────────────────────────────
-    const icon=document.getElementById('appleTouchIcon');if(icon)icon.href="assets/distrito-login-brand.png";
     handlePasswordReset();
     (localStorage.dsAuthed==="1" ? boot().catch(()=>{localStorage.removeItem("dsAuthed");token="";renderLogin()}) : renderLogin());
     // Aviso de notificaciones al inicio (si el usuario aún no ha decidido)
