@@ -1,4 +1,4 @@
-const CACHE_NAME = "distrito-v16";
+const CACHE_NAME = "distrito-v17";
 const ASSETS_TO_CACHE = ["/", "/manifest.json", "/assets/distrito-angel-blue-v1.png", "/distrito-2026.css?v=8"];
 
 self.addEventListener("install", e => {
