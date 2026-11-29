@@ -2034,3 +2034,99 @@ body.dark .invite-cta{ color: #fbbf24; }
     transition: none !important;
   }
 }
+
+/* Access, presentation and navigation */
+.distrito-auth.login {
+  grid-template-columns: minmax(0, 1.15fr) minmax(24rem, .85fr);
+  gap: clamp(24px, 5vw, 78px);
+  padding: clamp(20px, 4vw, 64px);
+  max-width: 1600px;
+  margin-inline: auto;
+}
+.distrito-presentation {
+  position: relative;
+  display: grid;
+  align-items: end;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: clamp(300px, 55vw, 660px);
+  border-radius: 26px;
+  background: #111c38;
+  box-shadow: 0 22px 58px rgba(12, 23, 52, .2);
+}
+.distrito-presentation video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.distrito-play {
+  position: relative;
+  justify-self: center;
+  margin: 18px;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid #8095bd;
+  border-radius: 99px;
+  background: #142442;
+  color: white;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.distrito-auth .login-panel { width: 100%; max-width: 500px; margin-inline: auto; }
+.distrito-register { display: grid; gap: 12px; }
+.distrito-register > label { display: block; color: var(--text); font-size: 14px; font-weight: 700; }
+.distrito-register > label > input:not([type=checkbox]) {
+  display: block; width: 100%; min-height: 46px; margin-top: 5px; padding: 9px 12px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--soft); color: var(--text); font: inherit; font-size: 16px;
+}
+.distrito-register input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.distrito-register small { color: var(--muted); }
+.distrito-register #regPasswordHelp { margin-top: -7px; }
+.distrito-register .distrito-password-visibility { display: flex; margin: 0; justify-content: flex-start; align-items: center; }
+.distrito-form-error, .distrito-auth-success { margin: 0 0 6px; padding: 10px 12px; border-radius: 10px; font-size: 14px; }
+.distrito-form-error { color: #991b1b; background: #fee2e2; }
+.distrito-auth-success { color: #14532d; background: #dcfce7; }
+.distrito-register button:disabled { opacity: .7; cursor: wait; }
+.distrito-welcome {
+  width: min(calc(100% - 32px), 440px); max-height: 90dvh; overflow: auto;
+  padding: clamp(24px, 6vw, 40px); border: 1px solid var(--line); border-radius: 25px;
+  background: var(--panel); color: var(--text); margin: auto; box-shadow: 0 30px 90px #060e28a6;
+}
+.distrito-welcome::backdrop { background: #070f26a6; backdrop-filter: blur(5px); }
+.distrito-welcome[open] { animation: distritoWelcomeIn .22s ease-out; }
+@keyframes distritoWelcomeIn { from { opacity: 0; transform: translateY(10px); } }
+.distrito-welcome-mark { display:grid; place-items:center; width:54px; height:54px; border-radius:16px; background:var(--soft); color:var(--blue); margin-bottom: 20px; }
+.distrito-welcome-mark svg { width: 26px; height: 26px; }
+.distrito-welcome > span { color: var(--muted); font-weight: 700; font-size: 13px; }
+.distrito-welcome h2 { font-size: clamp(26px, 7vw, 34px); margin: 5px 0 8px; }
+.distrito-welcome p { color: var(--muted); line-height: 1.6; margin-bottom: 22px; }
+.app aside.side { background: var(--panel); box-shadow: none; padding: 22px 16px; }
+.app aside.side::before { content: none; }
+.app .side .nav button, .app .side .nav-more-box button { min-height: 44px; text-align: left; }
+.app .side .nav-more-box { max-height: none; }
+.app .more-sheet .nav-group { grid-template-columns: 1fr; gap: 4px; }
+.app .more-sheet .nav-group button { flex-direction: row; justify-content: start; gap: 12px; min-height: 46px; padding: 8px 12px; border-radius: 10px; font-size: 14px; }
+.app .more-sheet .nav-group button svg { width: 20px; height: 20px; }
+@media (max-width: 1020px) {
+  .distrito-auth.login { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 14px; padding: 14px; background: var(--bg); }
+  .distrito-auth .login-panel { border-radius: 20px; box-shadow: var(--shadow); }
+  .distrito-presentation { width: 100%; max-width: 500px; min-height: 0; aspect-ratio: 16 / 9; margin-inline: auto; border-radius: 18px; }
+}
+@media (max-width: 768px) {
+  .app aside.side { display: none; }
+  .app .user-header .role-badge { display: none; }
+  .app nav.mobile-nav button { min-height: 47px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .distrito-welcome[open] { animation: none; }
+}
+@media (min-width: 769px) {
+  .app { display: grid; grid-template-columns: clamp(180px, 20vw, 236px) minmax(0, 1fr); }
+  .app aside.side { position: sticky; inset: 0 auto auto 0; height: 100dvh; border-radius: 0; border-top: 0; }
+}
+@media (max-width: 768px) {
+  .app nav.mobile-nav {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px;
+    background: var(--panel); padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
+  }
+  .app nav.mobile-nav button { min-width: 0; border-radius: 10px; }
+  .app nav.mobile-nav button.active { color: var(--blue); background: var(--soft); }
+  .push-prompt { bottom: calc(74px + env(safe-area-inset-bottom)); background: var(--panel); }
+}

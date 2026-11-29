@@ -2155,7 +2155,7 @@
 
   </style>
   <!-- Visual transformation overlay 2026 (carga al final para sobrescribir) -->
-  <link rel="stylesheet" href="distrito-2026.css?v=6">
+  <link rel="stylesheet" href="distrito-2026.css?v=7">
   <style>
     /* Banner PWA: encima de la barra móvil (nav fija z 9999). Regla global al
        final del <head> para ganar la cascada siempre. */
@@ -2792,34 +2792,20 @@
     // ─── LOGIN ─────────────────────────────────────────
     function renderLogin(){
       document.body.className = localStorage.dsDark === "1" ? "dark" : "";
-      const angelImg = localStorage.dsDark==='1' ? 'distrito-angel-blue-v1.png' : 'distrito-angel-white.png';
-      const refParam=new URLSearchParams(window.location.search).get("ref")||"";
-      const isRegister=refParam.startsWith("admin_")||refParam.startsWith("reseller_")||refParam.startsWith("client_");
-      const refRole=refParam.startsWith("admin_")?"Administrador":refParam.startsWith("reseller_")?"Revendedor":refParam.startsWith("client_")?"Cliente":"Cliente";
-      const roleColor=refRole==="Administrador"?"#f59e0b":refRole==="Revendedor"?"#667eea":"#10b981";
-      const roleIcon=refRole==="Administrador"?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>':refRole==="Revendedor"?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
-      const refBanner=isRegister?`<div style="background:linear-gradient(135deg,${roleColor},${roleColor}dd);border-radius:16px;padding:16px 20px;margin-bottom:20px;color:#fff;position:relative;overflow:hidden">
-        <div style="position:absolute;top:-20px;right:-20px;width:80px;height:80px;background:rgba(255,255,255,.15);border-radius:50%"></div>
-        <div style="display:flex;align-items:center;gap:12px">
-          <div style="width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.2);display:grid;place-items:center">${roleIcon}</div>
-          <div>
-            <div style="font-size:10px;font-weight:700;opacity:.8;text-transform:uppercase;letter-spacing:.05em">Registro invitado</div>
-            <div style="font-size:15px;font-weight:900">Serás registrado como <span style="font-weight:1000;text-decoration:underline;text-decoration-style:wavy">${refRole}</span></div>
-          </div>
-        </div>
-      </div>`:"";
-      $("#root").innerHTML = `<main class="login app-bg">
-        <section class="login-visual"><div class="hero-rings"><div class="ring"></div><div class="ring"></div><div class="ring"></div></div><div class="hero-sphere s1"></div><div class="hero-sphere s2"></div><div class="hero-sphere s3"></div><div class="hero-sphere s4"></div><img src="${ASSETS}distrito-login-brand.png" alt="Distrito Streaming"></section>
+      const angelImg = localStorage.dsDark==='1' ? 'distrito-angel-blue-v1.png' : 'distrito-angel.jpeg';
+      const isRegister = /^(admin|reseller|client)_/.test(new URLSearchParams(location.search).get("ref") || "");
+      $("#root").innerHTML = `<main class="login distrito-auth app-bg">
+        <section class="distrito-presentation" aria-label="Presentación de Distrito Streaming">
+          <video id="distritoIntro" muted playsinline preload="none" poster="${ASSETS}distrito-presentacion.webp">
+            <source src="${ASSETS}distrito-presentacion.mp4" type="video/mp4">
+          </video>
+          <button type="button" class="distrito-play" aria-controls="distritoIntro" onclick="playDistritoIntro(this)">▶ Ver presentación</button>
+        </section>
         <section class="login-panel">
-          <div class="mobile-hero">
-            <div class="hero-rings-m"><div class="ring"></div><div class="ring"></div><div class="ring"></div></div>
-            <div class="hero-glow"></div>
-            <div class="hero-orb o1"></div><div class="hero-orb o2"></div><div class="hero-orb o3"></div><div class="hero-orb o4"></div>
-            <div class="hero-center"><img src="${ASSETS}${angelImg}" alt="Distrito" class="hero-logo" onerror="this.style.display='none'"></div>
-          </div>
           <!-- LOGIN FORM -->
           <div id="loginForm" style="display:${isRegister?'none':'block'}">
             <div class="login-brand"><img class="brand-logo" src="${ASSETS}${angelImg}" alt="Distrito" onerror="this.onerror=null;this.src='${ASSETS}distrito-login-hero.png';this.onerror=function(){this.style.display='none';}"><div class="brand-title">DISTRITO<em>Streaming</em></div></div>
+            <p class="distrito-auth-success" id="registerSuccess" role="status" hidden></p>
             <div class="distrito-login-heading">
               <h1>Entra a tu panel</h1>
               <p>Consulta tu saldo, compra servicios y sigue tus pedidos.</p>
@@ -2852,66 +2838,90 @@
           <!-- REGISTER FORM -->
           <div id="registerForm" style="display:${isRegister?'block':'none'}">
             <div class="login-brand"><img class="brand-logo" src="${ASSETS}${angelImg}" alt="Distrito" onerror="this.onerror=null;this.src='${ASSETS}distrito-login-hero.png';this.onerror=function(){this.style.display='none';}"><div class="brand-title">DISTRITO<em>Streaming</em></div></div>
-            ${refBanner}
-            <h1 style="animation:fadeIn .5s ease .1s both">Crear <span>cuenta</span></h1>
-            <p style="animation:fadeIn .5s ease .2s both">${isRegister?'Completa tus datos para registrarte.':'Regístrate para acceder al panel de ventas.'}</p>
-            <label class="field" style="animation:fadeIn .5s ease .3s both">
-              <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-              <input id="regName" placeholder="Nombre completo" autocomplete="name">
-            </label>
-            <label class="field" style="animation:fadeIn .5s ease .4s both">${icons.mail}<input id="regEmail" placeholder="Correo electrónico" type="email" autocomplete="email"></label>
-            <label class="field" style="animation:fadeIn .5s ease .5s both">
-              <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              <input id="regPhone" placeholder="Teléfono (opcional)" type="tel" autocomplete="tel">
-            </label>
-            <label class="field" style="animation:fadeIn .5s ease .6s both">${icons.lock}<input id="regPassword" placeholder="Contraseña" type="password" autocomplete="new-password"></label>
-            <label class="field" style="animation:fadeIn .5s ease .7s both">
-              <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-              <input id="regPassword2" placeholder="Confirmar contraseña" type="password" autocomplete="new-password">
-            </label>
-            <button class="primary" id="registerBtn" onclick="register()" style="animation:fadeIn .5s ease .8s both"><span class="btn-text">Crear cuenta</span></button>
-            <div class="register-link">¿Ya tienes cuenta? <a onclick="showLogin()">Iniciar sesión</a></div>
-            <div class="secure" style="margin-top:16px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Acceso seguro y encriptado</div>
+            <div class="distrito-login-heading">
+              <h1 id="registerTitle" tabindex="-1">Crea tu cuenta</h1>
+              <p>Regístrate para comprar y gestionar tus servicios de streaming.</p>
+            </div>
+            <form class="distrito-register" onsubmit="event.preventDefault();register()">
+              <label>Nombre completo<input required id="regName" autocomplete="name"></label>
+              <label>Correo electrónico<input required id="regEmail" type="email" autocomplete="email"></label>
+              <label>Teléfono <small>(opcional)</small><input id="regPhone" type="tel" autocomplete="tel"></label>
+              <label>Contraseña<input required minlength="8" id="regPassword" type="password" autocomplete="new-password" aria-describedby="regPasswordHelp"></label>
+              <small id="regPasswordHelp">Usa al menos 8 caracteres.</small>
+              <label>Confirma tu contraseña<input required minlength="8" id="regPassword2" type="password" autocomplete="new-password"></label>
+              <label class="distrito-password-visibility"><input type="checkbox" onchange="toggleRegisterPasswords(this.checked)"> Mostrar contraseñas</label>
+              <p id="registerError" class="distrito-form-error" role="alert" hidden></p>
+              <button class="primary" id="registerBtn" type="submit">Crear cuenta</button>
+            </form>
+            <div class="register-link">¿Ya tienes cuenta? <button type="button" class="distrito-link-button" onclick="showLogin()">Iniciar sesión</button></div>
           </div>
         </section>
       </main>`;
     }
 
+    async function playDistritoIntro(button){
+      const video=$("#distritoIntro");
+      video.controls=true;
+      try{
+        await video.play();
+        button.hidden=true;
+        video.focus();
+      }catch{
+        button.textContent="Reintentar presentación";
+      }
+    }
     function showRegister(){
-      document.getElementById("loginForm").style.display="none";
-      document.getElementById("registerForm").style.display="block";
+      $("#registerSuccess").hidden=true;
+      $("#loginForm").style.display="none";
+      $("#registerForm").style.display="block";
+      $("#registerTitle").focus();
     }
     function showLogin(){
-      document.getElementById("registerForm").style.display="none";
-      document.getElementById("loginForm").style.display="block";
+      $("#registerForm").style.display="none";
+      $("#loginForm").style.display="block";
+      $("#email").focus();
     }
-
+    function toggleRegisterPasswords(visible){
+      $("#regPassword").type=$("#regPassword2").type=visible?"text":"password";
+    }
     async function register(){
-      const btn=$("#registerBtn");
+      const btn=$("#registerBtn"), error=$("#registerError");
+      if(btn.disabled) return;
+      const name=$("#regName").value.trim();
+      const email=$("#regEmail").value.trim().toLowerCase();
+      const phone=$("#regPhone").value.trim();
+      const password=$("#regPassword").value;
+      error.hidden=true;
+      if(!name || password!==$("#regPassword2").value){
+        error.textContent=!name?"Ingresa tu nombre completo.":"Las contraseñas no coinciden.";
+        error.hidden=false;
+        $(name?"#regPassword2":"#regName").focus();
+        return;
+      }
+
+      const ref=new URLSearchParams(location.search).get("ref")||"";
+      const referrer_id=ref.match(/^(?:admin|reseller|client)_(.+)$/)?.[1];
+      btn.disabled=true;
+      btn.textContent="Creando cuenta…";
       try{
-        const name=$("#regName").value.trim();
-        const email=$("#regEmail").value.trim();
-        const phone=$("#regPhone").value.trim();
-        const pass=$("#regPassword").value;
-        const pass2=$("#regPassword2").value;
-        const refParam=new URLSearchParams(window.location.search).get("ref")||"";
-        const refRole=refParam.startsWith("admin_")?"Administrador":refParam.startsWith("reseller_")?"Revendedor":refParam.startsWith("client_")?"Cliente":"Cliente";
-        const referrerId=refParam.replace(/^(admin_|reseller_|client_)/,"");
-
-        if(!name) return toast("Ingresa tu nombre completo","bad");
-        if(!email) return toast("Ingresa tu correo electrónico","bad");
-        if(!pass) return toast("Ingresa una contraseña","bad");
-        if(pass.length < 8) return toast("La contraseña debe tener al menos 8 caracteres","bad");
-        if(pass !== pass2) return toast("Las contraseñas no coinciden","bad");
-
-        btn?.classList.add("loading");
-        showLoading("Creando cuenta...");
-        const res=await api("register",{method:"POST",body:JSON.stringify({name,email,phone,password:pass,role:refRole,referrer_id:referrerId})});
-        toast("Cuenta creada correctamente. Ahora puedes iniciar sesión.","ok");
-        window.history.replaceState({},'',window.location.pathname);
+        await api("register",{method:"POST",body:JSON.stringify({name,email,phone,password,referrer_id})});
+        $("#registerForm form").reset();
+        toggleRegisterPasswords(false);
+        const nextUrl=new URL(location.href);
+        nextUrl.searchParams.delete("ref");
+        window.history.replaceState({}, "", nextUrl);
+        $("#email").value=email;
+        $("#password").value="";
+        $("#registerSuccess").textContent="Tu cuenta está lista. Ingresa con la contraseña que acabas de crear.";
+        $("#registerSuccess").hidden=false;
         showLogin();
-      }catch(e){toast(e.message,"bad")}
-      finally{btn?.classList.remove("loading");hideLoading()}
+      }catch(e){
+        error.textContent=e.message || "No pudimos crear tu cuenta. Intenta nuevamente.";
+        error.hidden=false;
+      }finally{
+        btn.disabled=false;
+        btn.textContent="Crear cuenta";
+      }
     }
 
     function downloadApp(platform){
@@ -3123,10 +3133,7 @@
         }
         if($("#rememberMe")?.checked){localStorage.dsRememberEmail=email}else{localStorage.removeItem("dsRememberEmail")}
         setLoadingProgress("Cargando tu panel...", 70);
-        await boot();
-        // El render del panel ocurre tras el fade del loader; el saludo va
-        // después para no aparecer mientras aún se está desvaneciendo.
-        hideLoading(()=>toast("Bienvenido, " + state.user.name,"ok"), true);
+        await boot(true);
       }catch(e){
         // IMPORTANTE: solo mostrar "cuenta bloqueada" si el SERVIDOR lo confirmó
         // (flag blocked:true en la respuesta) o el mensaje es EXACTAMENTE el de
@@ -3149,7 +3156,19 @@
       }
       finally{btn?.classList.remove("loading");hideLoading()}
     }
-    async function boot(){
+    function showSessionWelcome(){
+      const name=String(state.user?.name || "").trim().split(/\s+/)[0];
+      const role=isAdmin()?"Administración":isReseller()?"Revendedor":"Cliente";
+      const description=isAdmin()?"Revisa ventas y recargas, y gestiona tu inventario y usuarios.":isReseller()?"Consulta tus compras y encuentra material para ofrecer tus servicios.":"Explora la tienda, consulta tus compras y administra tu saldo.";
+      const dialog=document.createElement("dialog");
+      dialog.className="distrito-welcome";
+      dialog.setAttribute("aria-labelledby","sessionWelcomeTitle");
+      dialog.innerHTML=`<div class="distrito-welcome-mark">${isAdmin()?icons.admin:isReseller()?icons.store:icons.home}</div><span>${role}</span><h2 id="sessionWelcomeTitle">${name?"Hola, "+esc(name):"Te damos la bienvenida"}</h2><p>${description}</p><form method="dialog"><button class="primary" autofocus>Ir a mi panel</button></form>`;
+      dialog.addEventListener("close",()=>{dialog.remove();checkBalanceAlerts();},{once:true});
+      document.body.appendChild(dialog);
+      dialog.showModal();
+    }
+    async function boot(welcome=false){
       showLoading("Cargando tu panel...", "boot");
       try{
         const res=await api("bootstrap");
@@ -3162,10 +3181,10 @@
         normalizeViewForRole();
         // Marca de versión: al desplegar una versión nueva se avisa con un toast
         // (evita el "no veo ningún cambio" por caché del navegador/PWA).
-        const APP_VERSION = "2026.11.28-acceso-y-tienda";
+        const APP_VERSION = "2026.11.28-registro-y-menu";
         const prevVer = localStorage.getItem("dsVersion");
         if(prevVer && prevVer !== APP_VERSION){
-          setTimeout(()=>toast("✨ Actualizado: navegación mínima (4 botones + Más)","ok"), 1200);
+          setTimeout(()=>toast("Actualización disponible: acceso y navegación renovados","ok"), 1200);
         }
         localStorage.setItem("dsVersion", APP_VERSION);
         // REALTIME: conectar socket de reportes (config llega en el bootstrap)
@@ -3173,7 +3192,7 @@
         // La app se pinta DESPUÉS de que el loader se desvanece: así su animación
         // de entrada (pageIn) ocurre a la vista y la transición es un crossfade
         // suave en lugar de un corte seco con la pantalla ya estática.
-        hideLoading(()=>{ renderApp(); checkBalanceAlerts(); }, true);
+        hideLoading(()=>{ renderApp(); if(welcome) showSessionWelcome(); else checkBalanceAlerts(); }, true);
         // Suscribirse a push si el permiso ya fue concedido (no molesta al usuario)
         ensurePushEnabled();
         // Si la app se abrió desde una notificación (?view=...), navegar a esa vista
@@ -3290,7 +3309,7 @@
       const box=$("#navMoreBox"), tg=$("#navMoreToggle");
       if(!box) return;
       const open=box.classList.toggle("open");
-      if(tg) tg.classList.toggle("more-open",open);
+      if(tg){tg.classList.toggle("more-open",open);tg.setAttribute("aria-expanded",String(open));}
     }
     function openMoreSheet(){
       const o=$("#moreSheetOverlay");
@@ -3371,16 +3390,16 @@
       $("#root").innerHTML = `<div class="app app-bg">
         <style id="navLayerCss">${NAV_LAYER_CSS}</style>
         <aside class="side">
-          <div class="side-brand"><img src="${ASSETS}${localStorage.dsDark==='1'?'distrito-angel-blue-v1.png':'distrito-angel-white.png'}" alt="Distrito" onerror="this.onerror=null;this.src='${ASSETS}distrito-login-hero.png';this.onerror=function(){this.style.display='none';}"><div><b>Distrito</b><em>Streaming</em></div></div>
-          <div class="nav-title">Menú principal</div>
-          <nav class="nav">
+          <div class="side-brand"><img src="${ASSETS}${localStorage.dsDark==='1'?'distrito-angel-blue-v1.png':'distrito-angel.jpeg'}" alt="Distrito" onerror="this.onerror=null;this.src='${ASSETS}distrito-login-hero.png';this.onerror=function(){this.style.display='none';}"><div><b>Distrito</b><em>Streaming</em></div></div>
+          <div class="nav-title">${isAdmin()?"Administración":isReseller()?"Revendedor":"Mi cuenta"}</div>
+          <nav class="nav" aria-label="Menú principal">
             ${navPrimary().map(it=>navItemBtn(it,"")).join("")}
-            <button id="navMoreToggle" class="${isMoreView(state.view)?"active":""}" onclick="toggleNavMore()">${NAV_ICON_MORE}<span>Más</span></button>
+            <button id="navMoreToggle" class="${isMoreView(state.view)?"active":""}" aria-controls="navMoreBox" aria-expanded="false" onclick="toggleNavMore()">${NAV_ICON_MORE}<span>Más</span></button>
           </nav>
           <div class="nav-more-box" id="navMoreBox">${navGroupsHtml("")}</div>
         </aside>
         <!-- Navegación Móvil (lo esencial + botón Más) -->
-        <nav class="mobile-nav">
+        <nav class="mobile-nav" aria-label="Menú principal">
           ${navPrimary().map(it=>navItemBtn(it,"")).join("")}
           <button id="mobMoreBtn" class="${isMoreView(state.view)?"active":""}" onclick="openMoreSheet()">${NAV_ICON_MORE}<span>Más</span></button>
         </nav>
@@ -3494,7 +3513,7 @@
         audit().finally(()=>{ window.__auditLoading = false; });
         return `<section class="card" style="padding:60px;text-align:center;color:var(--muted)"><div style="font-size:40px;margin-bottom:10px">📋</div>Cargando auditoria...</section>`;
       }
-      const viewMap = {home,store,orders,history,reports,ads,users,payments,admin,analytics,audit:auditView,settings,inventory,sales};
+      const viewMap = {home,store,orders,history:renderHistory,reports,ads,users,payments,admin,analytics,audit:auditView,settings,inventory,sales};
       const fn = viewMap[state.view] || home;
       return safeRender(fn);
     }
@@ -5810,7 +5829,7 @@
     }
 
     // ─── HISTORIAL DE MOVIMIENTOS ──────────────────────
-    function history(){
+    function renderHistory(){
       // Usar la vista mejorada si está disponible
       if(typeof improvedHistoryView === 'function'){
         return improvedHistoryView();
@@ -9867,7 +9886,7 @@
       try {
         await api("reset-password",{method:"POST",body:JSON.stringify({token:window._resetToken,password:pass})});
         closeModal();
-        history.replaceState({},'',window.location.pathname);
+        window.history.replaceState({},'',window.location.pathname);
         toast("Contrasena actualizada. Ahora puedes iniciar sesion.","ok");
       } catch(e) { toast(e.message || "No se pudo restablecer la contrasena","bad"); }
       finally { hideLoading(); }
@@ -9888,7 +9907,6 @@
 <script src="history-simple.js?v=1"></script>
 <script src="orders-simple.js?v=1"></script>
 <script src="store-simple.js?v=1"></script>
-<script src="nav-simple.js?v=3"></script>
 <!-- Scripts de reportes -->
 <script src="reports-service.js?v=1"></script>
 <script src="reports-security.js"></script>
