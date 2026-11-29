@@ -326,18 +326,6 @@
       };
     }
     
-    // Invalidar caches cuando cambian reportes en state
-    Object.defineProperty(window, 'state', {
-      set: function(value) {
-        this._state = value;
-        ReportStatsCache.invalidate();
-        ReportSearchIndex.invalidate();
-      },
-      get: function() {
-        return this._state;
-      }
-    });
-    
     console.log('✅ Optimizaciones de reportes inicializadas');
     console.log('✅ Cache de estadísticas activo');
     console.log('✅ Índice de búsqueda activo');

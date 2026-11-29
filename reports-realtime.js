@@ -235,7 +235,7 @@
       if (typeof window.boot !== "function") return;
       try {
         const before = reportsSignature();
-        await window.boot();
+        await window.boot(false,true);
         const after = reportsSignature();
         if (before && after && before !== after) {
           log("poll detectó cambios en reports");
