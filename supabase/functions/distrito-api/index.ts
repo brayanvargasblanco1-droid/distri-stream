@@ -765,10 +765,22 @@ Deno.serve(async (req) => {
     if (profileErr || !profile) return error(req, "Sesion invalida");
     if (["Bloqueado", "Inactivo", "Suspendido"].includes(profile.status)) return error(req, "Tu cuenta ha sido bloqueada por un administrador.", 403);
     const productId = body.product_id;
+    if (body.checkout_key) {
+      if (Number(body.quantity ?? 1) !== 1) return error(req, "Solicita un plan por pedido");
+      const { data, error: orderError } = await supabase.rpc("distrito_request_supplier_order", {
+        p_buyer: authUser.id, p_product: productId, p_key: body.checkout_key,
+      });
+      if (orderError) return adminOperationError(req, orderError);
+      if (data.created) firePush(pushToAdmins(supabase, {
+        title: "Nuevo pedido por entregar", body: data.orders[0].product_name, tag: "supplier-order", view: "sales",
+      }));
+      return json(req, { orders: data.orders, balance: data.balance }, 200);
+    }
     const quantity = Math.max(1, Math.min(10, Number(body.quantity || 1)));
     const { data: product } = await supabase.from("products").select("*").eq("id", productId).maybeSingle();
     if (!product) return error(req, "Producto no encontrado");
     if (product.status !== "Activo") return error(req, "Producto no disponible");
+    if (product.delivery_mode === "supplier") return error(req, "Actualiza la tienda para pedir este plan");
     if (Number(product.stock || 0) < quantity) return error(req, "Stock insuficiente");
     // TOPE DE CUENTAS ACTIVAS POR PRODUCTO (regla de negocio, ahora también en
     // servidor). Antes vivía solo en el frontend (canBuyProduct) y un Cliente
@@ -1331,6 +1343,27 @@ Deno.serve(async (req) => {
         }));
         return json(req, [data.order], 200);
       }
+      if (row.checkout_key && row.status === "Pendiente") {
+        const reference = typeof patch.supplier_reference === "string" ? patch.supplier_reference.trim() : "";
+        const access = typeof patch.delivered_data === "string" ? patch.delivered_data.trim() : "";
+        const expiry = typeof patch.expires_at === "string" && /^\d{4}-\d{2}-\d{2}$/.test(patch.expires_at)
+          ? new Date(patch.expires_at + "T23:59:59-05:00") : null;
+        if (patch.status !== "Entregado" || !reference || reference.length > 100 ||
+            !access || access.length > 2000 || !expiry || !(expiry.getTime() > Date.now())) {
+          return error(req, "Ingresa una referencia, los datos de entrega y un vencimiento válido");
+        }
+        const { data: delivered, error: deliveryError } = await supabase.from("orders")
+          .update({ status: "Entregado", supplier_reference: reference, delivered_data: access,
+            expires_at: expiry.toISOString(), updated_at: new Date().toISOString() })
+          .eq("id", id).eq("status", "Pendiente").select("*").maybeSingle();
+        if (deliveryError) return dbError(req, "supplier-delivery", deliveryError);
+        if (!delivered) return error(req, "El pedido ya fue actualizado", 409);
+        await audit(supabase, authUser.id, "order_update", "orders", id, { status: "Entregado", supplier_reference: reference });
+        firePush(pushToUsers(supabase, [delivered.user_id], {
+          title: "Tu pedido está listo", body: "Consulta los datos en Mis pedidos.", tag: "supplier-delivered", view: "orders",
+        }));
+        return json(req, [delivered], 200);
+      }
       // Reentrega: si el admin cambia los datos entregados, la venta vuelve a Entregado
       if (patch.delivered_data !== undefined && patch.status === undefined) patch.status = "Entregado";
       const { data, error: updErr } = await supabase.from("orders").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id).not("status", "in", "(Cancelado,Reembolsado)").select("*");
@@ -1351,6 +1384,7 @@ Deno.serve(async (req) => {
       if (!id) return error(req, "id requerido");
       const { data: row } = await supabase.from("orders").select("*").eq("id", id).maybeSingle();
       if (!row) return error(req, "Venta no encontrada", 404);
+      if (row.checkout_key) return error(req, "Los pedidos por encargo se conservan en el historial. Usa el reembolso si corresponde.", 409);
       const { error: delErr } = await supabase.from("orders").delete().eq("id", id);
       if (delErr) return dbError(req, "delete", delErr);
       await audit(supabase, authUser.id, "order_delete", "orders", id, {

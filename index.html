@@ -2081,7 +2081,7 @@
 
   </style>
   <!-- Visual transformation overlay 2026 (carga al final para sobrescribir) -->
-  <link rel="stylesheet" href="distrito-2026.css?v=11">
+  <link rel="stylesheet" href="distrito-2026.css?v=12">
   <style>
     /* Banner PWA: encima de la barra móvil (nav fija z 9999). Regla global al
        final del <head> para ganar la cascada siempre. */
@@ -3063,7 +3063,7 @@
         ["admin","Panel",icons.admin],["sales","Ventas",icons.orders],["management","Gestión",icons.admin],["users","Usuarios",icons.users],["payments","Recargas",icons.wallet],["reports","Reportes",icons.reports],
         ["store","Inventario",icons.store],["ads","Publicidad",icons.ads],["analytics","Estudios",icons.chart],["audit","Auditoria",icons.reports],["settings","Datos de pago",icons.admin]
       ];
-      return [["home","Inicio",icons.home],["store","Tienda",icons.store],["orders","Compras",icons.orders],["history","Movimientos",icons.history],["reports","Soporte",icons.reports],["ads","Material",icons.ads]];
+      return [["home","Inicio",icons.home],["store","Tienda",icons.store],["orders","Mis pedidos",icons.orders],["history","Movimientos",icons.history],["reports","Ayuda",icons.reports],["ads","Material",icons.ads]];
     }
 
     // ─── NAVEGACIÓN POR CAPAS ──────────────────────────────
@@ -3072,7 +3072,7 @@
     // escritorio (se despliega en la barra lateral) y en móvil (hoja inferior).
     function navPrimary(){
       if(isAdmin()) return [["admin","Panel",icons.admin],["sales","Ventas",icons.orders],["payments","Recargas",icons.wallet]];
-      return [["home","Inicio",icons.home],["store","Tienda",icons.store],["orders","Compras",icons.orders]];
+      return [["home","Inicio",icons.home],["store","Tienda",icons.store],["orders","Mis pedidos",icons.orders]];
     }
     function navMoreGroups(){
       if(isAdmin()) return [
@@ -3082,7 +3082,7 @@
       ];
       const groups=[
         {g:"Cuenta", items:[["history","Movimientos",icons.history]]},
-        {g:"Ayuda", items:[["reports","Soporte",icons.reports]]}
+        {g:"Ayuda", items:[["reports","Ayuda",icons.reports]]}
       ];
       // Solo quien revende necesita el material de ventas
       if(isReseller()) groups[1].items.push(["ads","Material",icons.ads]);
@@ -3655,6 +3655,7 @@
 
     // ─── ADMIN PANEL ───────────────────────────────────
     function admin(){
+      const waiting=state.orders.filter(o=>matchesSalesStatus(o,"fulfillment")).length;
       const pendingTopups=state.topups.filter(t=>t.status==="Pendiente").length;
       const activeUsers=state.users.filter(u=>(u.status||"Activo")==="Activo").length;
       const active=state.orders.filter(o=>matchesSalesStatus(o,"active")).length;
@@ -3669,6 +3670,7 @@
       ];
       return `<section class="distrito-admin-intro"><div><span>Sesión de administrador</span><h1>${name?"Hola, "+esc(name):"Panel de administración"}</h1><p>Ventas, usuarios y recargas</p></div>
         <button type="button" class="distrito-admin-total" onclick="openSalesStatus('all')"><span>Ventas acumuladas</span><strong>${money(invoiced)}</strong><small>${state.orders.length} operaciones en el historial</small></button></section>
+      <button type="button" class="distrito-control distrito-accent distrito-queue-link" onclick="openSalesStatus('fulfillment')">Por entregar · ${waiting}</button>
       <section class="distrito-admin-metrics" aria-label="Estado de la operación">
         ${metrics.map(([icon,label,count,detail,action])=>`<button type="button" class="distrito-admin-metric" onclick="${action}"><span class="distrito-admin-icon">${icon}</span><span>${label}</span><strong>${count}</strong><small>${detail}</small></button>`).join("")}
       </section>
@@ -4394,6 +4396,8 @@
           <label>Descripcion<input id="editProdDesc" value="${esc(p.description||"")}"></label>
           <label>Precio venta ($)<input id="editProdPrice" type="number" value="${p.price||0}"></label>
           <label>Precio proveedor ($)<input id="editProdProvider" type="number" value="${p.provider_price||0}"></label>
+          <label>Estado<select id="editProdStatus">${["Activo","Agotado","Inactivo"].map(status=>`<option ${status===(p.status||"Activo")?"selected":""}>${status}</option>`).join("")}</select></label>
+          <label>Entrega<select id="editProdDelivery"><option value="instant" ${p.delivery_mode==="supplier"?"":"selected"}>Inmediata desde inventario</option><option value="supplier" ${p.delivery_mode==="supplier"?"selected":""}>Por pedido · Gliak</option></select></label>
           <label>Tipo<select id="editProdType"><option value="compartida" ${p.share_type==="compartida"?"selected":""}>Compartida</option><option value="personal" ${p.share_type==="personal"?"selected":""}>Personal</option></select></label>
           <button class="primary" onclick="updateProduct('${id}')" style="margin-top:8px">Guardar cambios</button>
         </div>`);
@@ -4404,10 +4408,12 @@
       const price=Number($("#editProdPrice").value||0);
       const provider_price=Number($("#editProdProvider").value||0);
       const share_type=$("#editProdType").value;
+      const delivery_mode=$("#editProdDelivery").value;
+      const status=$("#editProdStatus").value;
       if(!name) return toast("Ingresa el nombre","bad");
       try{
         showLoading("Actualizando...");
-        await api("products",{method:"PATCH",body:JSON.stringify({id,name,description,price,provider_price,share_type})});
+        await api("products",{method:"PATCH",body:JSON.stringify({id,name,description,price,provider_price,share_type,delivery_mode,status})});
         toast("Producto actualizado","ok");
         closeModal();
         await boot();
@@ -4868,13 +4874,8 @@
     // ─── TIENDA / INVENTARIO ───────────────────────────
     let storeTab="productos";
     function store(){
-      // Usar vista premium para operadores
-      if(!isAdmin() && typeof improvedStoreView === 'function'){
-        return improvedStoreView();
-      }
-      
       const sorted=[...state.products].sort((a,b)=>((b.status==="Activo"||!b.status)?1:0)-((a.status==="Activo"||!a.status)?1:0) || Number(b.stock||0)-Number(a.stock||0));
-      const available=sorted.filter(p=>(p.status==="Activo"||!p.status) && Number(p.stock)>0);
+      const available=sorted.filter(p=>(p.status==="Activo"||!p.status) && (p.delivery_mode==="supplier" || Number(p.stock)>0));
       const unavailable=sorted.filter(p=>!((p.status==="Activo"||!p.status) && Number(p.stock)>0));
       const visible=isAdmin()?sorted:available;
       const inv=state.inventory||[];
@@ -4885,14 +4886,13 @@
       if(!isAdmin()){
         // Operador: solo ve productos para comprar
         return `<section class="distrito-catalog">
-          <header class="distrito-catalog-head">
-            <div><h2>Tienda de streaming</h2><p>Consulta el tipo de acceso y el precio antes de comprar.</p></div>
+          <header class="distrito-catalog-head distrito-urban"><div><img src="assets/distrito-marca.svg" alt="" width="34" height="34"><h2>Tienda Distrito</h2><p>Planes de streaming con entrega inmediata o por pedido.</p></div>
             <span class="store-count">${available.length} disponibles</span>
           </header>
           ${available.length ? `<label class="distrito-catalog-search">Buscar servicio
             <input type="search" placeholder="Netflix, Spotify, Disney+…" oninput="filterStoreProducts(this)">
           </label><p id="distrito-catalog-results" class="distrito-catalog-results" role="status"></p>` : ""}
-          <div class="store-grid">${available.map(productCard).join("")||stateEmpty("🛍️", "No hay productos disponibles ahora", "Cuando el proveedor publique productos con stock los verás aquí.")}</div>
+          <div class="store-grid">${available.map(productCard).join("")||stateEmpty("🛍️", "No hay productos disponibles ahora", "Aquí aparecerán los planes que Distrito habilite para compra.")}</div>
         </section>`;
       }
 
@@ -4927,13 +4927,14 @@
       status.textContent = query ? (visible ? `${visible} ${visible === 1 ? "servicio encontrado" : "servicios encontrados"}` : "No encontramos ese servicio.") : "";
     }
     function productCard(p){
-      const available=(p.status==="Activo"||!p.status) && Number(p.stock)>0;
+      const supplier=p.delivery_mode==="supplier";
+      const available=(p.status==="Activo"||!p.status) && (supplier || Number(p.stock)>0);
       const canBuy = canBuyProduct(p);
       const cls=serviceClass(p.name), price=salePrice(p);
       const isPersonal = p.shared === false || String(p.share_type||"").toLowerCase() === "personal";
       const ops = operatorCount(p.id);
-      const stockClass = available ? (Number(p.stock) <= 2 ? 'low' : '') : 'out';
-      const stockText = available ? (Number(p.stock) <= 2 ? `¡Solo ${p.stock}!` : 'DISPONIBLE') : 'AGOTADO';
+      const stockClass=available?(supplier?'':Number(p.stock)<=2?'low':''):'out';
+      const stockText=available?(supplier?'POR ENCARGO':Number(p.stock)<=2?`Quedan ${p.stock}`:'EN STOCK'):'AGOTADO';
       const logos = {
         netflix:`<div style="width:64px;height:64px;background:#E50914;border-radius:12px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(229,9,20,.3)"><span style="font-family:Arial,sans-serif;font-size:40px;font-weight:700;color:#fff;line-height:1">N</span></div>`,
         spotify:`<div style="width:64px;height:64px;background:#1DB954;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(29,185,84,.3)"><svg width="32" height="32" viewBox="0 0 24 24" fill="#191414"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg></div>`,
@@ -4951,12 +4952,13 @@
           <div class="logo-word">${logo}</div>
         </div>
         <div class="product-body">
-          <h3>${esc(serviceName(p.name))}</h3>
+          <span class="distrito-delivery-tag">${p.delivery_mode==="supplier"?"Por pedido":"Entrega inmediata"}</span>
+          <h3>${esc(p.name)}</h3>
           <div class="price-wrap">
             <span class="price">${money(price)}</span>
           </div>
           <div class="divider"></div>
-          ${available && canBuy?`<button class="primary" data-product-id="${esc(p.id)}" onclick="openBuy(this.dataset.productId)">Comprar</button>`:
+          ${available && canBuy?`<button class="primary" data-product-id="${esc(p.id)}" onclick="openBuy(this.dataset.productId)">${supplier?"Pedir plan":"Comprar"}</button>`:
             available && !canBuy?`<button class="primary" disabled>Limite alcanzado</button>`:
             `<button class="primary" disabled>Agotado</button>`}
           ${isAdmin()?`<div style="display:flex;gap:6px;margin-top:8px"><button onclick="openEditProductModal('${p.id}')" style="flex:1;padding:8px;border:0;border-radius:8px;background:rgba(8,119,255,.1);color:var(--blue);font-size:11px;font-weight:700;cursor:pointer">Editar</button><button onclick="deleteProduct('${p.id}')" style="flex:1;padding:8px;border:0;border-radius:8px;background:rgba(239,68,68,.1);color:var(--bad);font-size:11px;font-weight:700;cursor:pointer">Eliminar</button></div>`:""}
@@ -4965,6 +4967,7 @@
     }
     function openBuy(id){
       const p=state.products.find(x=>x.id===id); if(!p) return;
+      if(p.delivery_mode==="supplier") return openSupplierCheckout(p);
       const max=Math.max(1,Math.min(10,Number(p.stock||1))), price=salePrice(p);
       const isPersonal = p.shared === false || String(p.share_type||"").toLowerCase() === "personal";
       const ops = operatorCount(p.id);
@@ -5038,6 +5041,42 @@
       s.value=opts[n]?opts[n].value:"1";
       if(typeof s.onchange==="function") s.onchange();
     }
+    const supplierCheckoutKeys=new Map();
+    function openSupplierCheckout(product){
+      if(!canBuyProduct(product)) return toast("Ya alcanzaste el límite para este plan.","bad");
+      const price=salePrice(product);
+      const enough=price>0 && Number(state.user?.balance||0)>=price;
+      openModal(`<form class="distrito-user-form">
+        <div class="dialog-head"><div><small class="muted">Por pedido</small><h2>${esc(product.name)}</h2></div><button type="button" class="close" aria-label="Cerrar" onclick="closeModal()">×</button></div>
+        <p>Distrito gestionará la entrega. Podrás seguir el estado en Mis pedidos.</p>
+        <p><strong>${money(price)}</strong> se descontarán de tu saldo al confirmar.</p>
+        <p class="distrito-form-error" role="alert" hidden></p>
+        <div class="distrito-sale-actions">${enough?'<button class="distrito-control distrito-accent" type="submit">Confirmar pedido</button>':'<button class="distrito-control" type="button" onclick="openTopup()">Recargar saldo</button>'}<button class="distrito-control" type="button" onclick="closeModal()">Volver</button></div>
+      </form>`);
+      const form=$("#modal form");
+      form.onsubmit=async event=>{
+        event.preventDefault();
+        const button=form.querySelector("[type=submit]");
+        if(button.disabled) return;
+        button.disabled=true;
+        const error=form.querySelector("[role=alert]");
+        error.hidden=true;
+        const account=state.user.id;
+        const keyId=account+":"+product.id;
+        const checkout_key=supplierCheckoutKeys.get(keyId) || crypto.randomUUID();
+        supplierCheckoutKeys.set(keyId,checkout_key);
+        try{
+          const result=await api("buy",{method:"POST",body:JSON.stringify({product_id:product.id,quantity:1,checkout_key})});
+          supplierCheckoutKeys.delete(keyId);
+          if(state.user?.id!==account) return;
+          if(result.balance!==undefined) state.user.balance=result.balance;
+          const order=result.orders?.[0];
+          if(order) state.orders=[order,...state.orders.filter(item=>item.id!==order.id)];
+          closeModal();setView("orders");toast("Pedido recibido.","ok");
+        }catch(e){error.textContent=e.message;error.hidden=false;}
+        finally{button.disabled=false;}
+      };
+    }
     async function finishBuy(id){
       try{
         showLoading("Procesando compra...");
@@ -5073,6 +5112,7 @@
       const closed=["Cancelado","Reembolsado"].includes(order.status);
       if(status==="all") return true;
       if(status==="closed") return closed;
+      if(status==="fulfillment") return order.status==="Pendiente" && !!order.checkout_key;
       if(closed) return false;
       const left=daysLeft(order.expires_at);
       if(left===null) return false;
@@ -5095,7 +5135,7 @@
       const all=state.orders.filter(order=>!salesFilter.userId || order.user_id===salesFilter.userId);
       const revenue=operationalSalesTotal(all);
       const selectedUser=state.users.find(user=>user.id===salesFilter.userId);
-      const tabs=[["all","Todas"],["active","Activas"],["expiring","Por vencer"],["expired","Vencidas"],["closed","Canceladas"]];
+      const tabs=[["all","Todas"],["fulfillment","Por entregar"],["active","Activas"],["expiring","Por vencer"],["expired","Vencidas"],["closed","Canceladas"]];
       return `<section class="card" style="padding:0;overflow:hidden">
         <div style="padding:20px 24px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
           <div>
@@ -5191,20 +5231,42 @@
           ${account.email ? `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span style="color:var(--muted);font-size:12px">Correo</span><b style="font-size:13px">${esc(account.email)}</b></div>` : ""}
           ${account.password ? `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span style="color:var(--muted);font-size:12px">Contraseña</span><b style="font-size:13px">${esc(account.password)}</b></div>` : ""}
           <div class="distrito-sale-actions">
-            ${matchesSalesStatus(o,"closed")?"":`<button class="distrito-control" onclick="openRedeliver('${o.id}')">Reentregar</button>
+            ${matchesSalesStatus(o,"closed")?"":`<button class="distrito-control" onclick="openRedeliver('${o.id}')">${o.status==="Pendiente"&&o.checkout_key?"Entregar pedido":"Reentregar"}</button>
             <button class="distrito-control danger" onclick="confirmCancelSale('${o.id}')">Cancelar o reembolsar</button>`}
-            <button class="distrito-control danger" onclick="confirmDeleteSale('${o.id}')">Eliminar venta</button>
+            ${o.checkout_key?"":`<button class="distrito-control danger" onclick="confirmDeleteSale('${o.id}')">Eliminar venta</button>`}
           </div>
           <div style="display:flex;gap:8px;margin-top:16px">
             <button onclick="closeModal()" style="flex:1;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font-size:13px;font-weight:700;cursor:pointer">Cerrar</button>
-            <button onclick="copyText('${escapeJs(o.delivered_data||"")}');toast('Datos copiados','ok')" style="flex:1;padding:12px;border:0;border-radius:10px;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;font-size:13px;font-weight:700;cursor:pointer">📋 Copiar datos</button>
+            <button data-access="${esc(o.delivered_data||"")}" onclick="copyText(this.dataset.access)" style="flex:1;padding:12px;border:0;border-radius:10px;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;font-size:13px;font-weight:700;cursor:pointer">📋 Copiar datos</button>
           </div>
         </div>`;
       openModal(html);
     }
+    function openSupplierFulfillment(order){
+      openModal(`<form class="distrito-user-form"><div class="dialog-head"><div><small class="muted">${esc(order.code)}</small><h2>Entregar pedido</h2></div><button class="close" type="button" onclick="closeModal()" aria-label="Cerrar">×</button></div>
+        <a href="https://panel.gliak.com/app.php" target="_blank" rel="noopener noreferrer">Abrir proveedor Gliak</a>
+        <label>Referencia del proveedor<input name="supplier_reference" maxlength="100" required></label>
+        <label>Fecha de vencimiento<input name="expires_at" type="date" required></label>
+        <label>Datos para el cliente<textarea name="delivered_data" rows="4" maxlength="2000" required></textarea></label>
+        <p class="distrito-form-error" role="alert" hidden></p><button class="distrito-control distrito-accent" type="submit">Confirmar entrega</button></form>`);
+      const form=$("#modal form");
+      form.onsubmit=async event=>{
+        event.preventDefault();
+        const button=form.querySelector("[type=submit]");
+        if(button.disabled) return;
+        button.disabled=true;
+        try{
+          const data=Object.fromEntries(new FormData(form));
+          await api("orders/"+order.id,{method:"PATCH",body:JSON.stringify({...data,status:"Entregado"})});
+          closeModal();toast("Pedido entregado.","ok");await boot();
+        }catch(e){const error=form.querySelector("[role=alert]");error.textContent=e.message;error.hidden=false;}
+        finally{button.disabled=false;}
+      };
+    }
     function openRedeliver(id){
       const o = (state.orders||[]).find(x => x.id === id);
       if(!o) return toast("Venta no encontrada", "bad");
+      if(o.checkout_key && o.status==="Pendiente") return openSupplierFulfillment(o);
       openModal(`
         <div class="dialog-head">
           <div><small class="muted">Reentrega de cuenta</small><h2>${esc(o.code||"Orden")}</h2></div>
@@ -5298,11 +5360,22 @@
       const body = rows.map(o => [o.code||"", o.product_name||"", o.client_name||"", o.amount??o.total??0, o.status||"", o.expires_at||"", o.created_at||""].map(csvCell).join(";")).join("\n");
       downloadFile("distrito-ventas.csv", "\ufeff" + head + "\n" + body);
     }
+    function openSupplierReceipt(id){
+      const order=state.orders.find(item=>item.id===id && item.user_id===state.user?.id);
+      if(!order) return;
+      openModal(`<div class="dialog-head"><div><small class="muted">${esc(order.code)}</small><h2>${esc(order.product_name)}</h2></div><button class="close" onclick="closeModal()" aria-label="Cerrar">×</button></div>
+      <p>${order.status==="Pendiente"?"Gestionando la entrega":esc(order.status)}</p>
+      ${order.status==="Entregado"&&order.delivered_data?`<div class="copy-box">${esc(order.delivered_data)}</div>`:""}
+      <button class="distrito-control" data-order-id="${esc(order.id)}" onclick="openReport(this.dataset.orderId)">Pedir ayuda</button>`);
+    }
+    function renderSupplierOrderCard(order){
+      const product=state.products.find(item=>item.id===order.product_id && item.status==="Activo");
+      const renewable=order.status==="Entregado" && product && canBuyProduct(product);
+      return `<article class="card distrito-pending-list"><h2>${esc(order.product_name)}</h2><small class="muted">${esc(order.code)} · ${order.status==="Pendiente"?"Por entregar":esc(order.status)}${order.expires_at?" · Vence "+esc(formatDate(order.expires_at)):""}</small>
+        <div class="distrito-sale-actions">${renewable?`<button class="distrito-control" data-product-id="${esc(product.id)}" onclick="openBuy(this.dataset.productId)">Renovar</button>`:""}<button class="distrito-control" data-order-id="${esc(order.id)}" onclick="openSupplierReceipt(this.dataset.orderId)">Ver pedido</button></div></article>`;
+    }
     function orders(){
-      // Usar el panel mejorado si está disponible
-      if(typeof improvedOrdersView === 'function'){
-        return improvedOrdersView();
-      }
+      if(typeof improvedOrdersView==="function") return improvedOrdersView();
       // Fallback al panel original
       const allOrders=state.orders||[];
       const active=activeOrders();
@@ -9298,7 +9371,7 @@
 <!-- Soporte simple para operadores y revendedores -->
 <script src="support-operators-simple.js?v=21"></script>
 <script src="history-simple.js?v=1"></script>
-<script src="orders-simple.js?v=1"></script>
+<script src="orders-simple.js?v=2"></script>
 <script src="store-simple.js?v=1"></script>
 <!-- Scripts de reportes -->
 <script src="reports-service.js?v=1"></script>
