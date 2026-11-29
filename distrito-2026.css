@@ -373,34 +373,21 @@ button.primary:hover, .primary:hover{
 }
 
 /* ─── 11. LOGIN ──────────────────────────────────────────────────────────────── */
-.login h1{
-  font-size: clamp(28px, 4vw, 40px) !important;
-  font-weight: 700 !important;
-  background: linear-gradient(135deg, var(--blue) 0%, var(--purple) 60%, var(--purple-light) 100%) !important;
-  -webkit-background-clip: text !important;
-  background-clip: text !important;
-  -webkit-text-fill-color: transparent !important;
-  letter-spacing: -0.03em !important;
+.distrito-auth .login-panel h1 {
+  font-size:clamp(27px,4vw,39px); font-weight:750; letter-spacing:-.035em;
+  color:var(--text); background:none; -webkit-text-fill-color:currentColor;
 }
-.login input{
-  border-radius: 14px !important;
-  background: rgba(255,255,255,0.7) !important;
-  border: 1px solid rgba(37,99,235,0.12) !important;
-  transition: all .22s !important;
+.distrito-auth .field input {
+  border:0; background:transparent; box-shadow:none;
 }
-body.dark .login input{
-  background: rgba(17,24,39,0.7) !important;
-  border: 1px solid rgba(59,130,246,0.15) !important;
+.distrito-auth .field:focus-within { border-color:var(--blue); outline:1px solid var(--blue); }
+.distrito-auth input[type=checkbox] { appearance:auto; width:16px; height:16px; accent-color:var(--blue); }
+.distrito-auth form button[type=submit] {
+  background:#1a2535; color:#fff; box-shadow:none; border:1px solid transparent; border-radius:12px;
 }
-.login input:focus{
-  border-color: var(--blue) !important;
-  box-shadow: 0 0 0 4px rgba(37,99,235,0.12) !important;
-}
-.login button[type="submit"], .login .btn-primary, .login button:not(.header-icon-btn){
-  background: linear-gradient(135deg, var(--blue), var(--purple)) !important;
-  border-radius: 14px !important;
-  box-shadow: 0 12px 28px rgba(37,99,235,0.30) !important;
-}
+body.dark .distrito-auth form button[type=submit] { background:#b5f16d; color:#172019; }
+.distrito-auth .download-section summary { cursor:pointer; color:var(--muted); font-size:13px; text-align:center; }
+.distrito-auth .download-section .download-buttons { margin-top:10px; }
 
 /* ─── 12. MODALES / DIALOG ───────────────────────────────────────────────────── */
 .modal, .dialog, .modal-content, [class*="modal"]{
@@ -2044,31 +2031,32 @@ body.dark .invite-cta{ color: #fbbf24; }
   margin-inline: auto;
 }
 .distrito-presentation {
-  position: relative;
-  display: grid;
-  align-items: end;
-  overflow: hidden;
-  isolation: isolate;
-  min-height: clamp(300px, 55vw, 660px);
-  border-radius: 26px;
-  background: #111c38;
-  box-shadow: 0 22px 58px rgba(12, 23, 52, .2);
+  position:relative; overflow:hidden; isolation:isolate;
+  display:grid; align-content:space-between; gap:28px; min-height:530px;
+  padding:clamp(26px,5vw,64px); border-radius:28px;
+  background:#151d2b; color:#f5f7fb;
 }
-.distrito-presentation video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.distrito-play {
-  position: relative;
-  justify-self: center;
-  margin: 18px;
-  min-height: 44px;
-  padding: 0 20px;
-  border: 1px solid #8095bd;
-  border-radius: 99px;
-  background: #142442;
-  color: white;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
+.distrito-presentation::before {
+  content:""; position:absolute; inset:0; z-index:-1; opacity:.3;
+  background:repeating-linear-gradient(125deg,transparent 0 51px,#4a5b6d 52px,transparent 53px 76px);
+  mask-image:linear-gradient(90deg,transparent 15%,#000);
 }
+.distrito-cover-copy span { color:#b5f16d; font-weight:800; font-size:13px; }
+.distrito-cover-copy h2 { max-width:14ch; font-size:clamp(29px,4.2vw,62px); line-height:1.03; margin:14px 0; color:#f5f7fb; }
+.distrito-cover-copy p { max-width:38ch; color:#b9c4d3; line-height:1.6; margin:0; }
+.distrito-cover-art { display:grid; grid-template-columns:1.55fr 1fr; grid-template-rows:repeat(2,minmax(62px,1fr)); gap:8px; width:min(100%,350px); }
+.distrito-cover-tile { display:flex; flex-direction:column; justify-content:space-between; align-items:flex-start; gap:10px; padding:14px; border:1px solid #4b5b71; border-radius:16px; background:#27354a; color:#f3f6fc; font-size:13px; font-weight:700; }
+.distrito-cover-tile svg { width:26px; height:26px; }
+.distrito-tile-video { grid-row:span 2; background:#b5f16d; color:#182619; border-color:#b5f16d; }
+.distrito-tile-video svg { width:40px; height:40px; }
+.distrito-auth-brand { display:flex; align-items:center; gap:10px; margin-bottom:18px; min-width:0; }
+.distrito-auth-brand img { width:44px; height:44px; }
+.distrito-auth-brand strong { color:var(--text); font-size:14px; margin-right:auto; }
+.distrito-auth-brand button { white-space:nowrap; }
+.distrito-register-entry { display:grid; gap:8px; margin-top:20px; color:var(--muted); font-size:13px; }
+.distrito-register-entry button { width:100%; }
+.distrito-auth #loginBtn:disabled { cursor:wait; opacity:.75; }
+.distrito-auth #loginError { margin-top:10px; }
 .distrito-auth .login-panel { width: 100%; max-width: 500px; margin-inline: auto; }
 .distrito-register { display: grid; gap: 12px; }
 .distrito-register > label { display: block; color: var(--text); font-size: 14px; font-weight: 700; }
@@ -2107,7 +2095,9 @@ body.dark .invite-cta{ color: #fbbf24; }
 @media (max-width: 1020px) {
   .distrito-auth.login { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 14px; padding: 14px; background: var(--bg); }
   .distrito-auth .login-panel { border-radius: 20px; box-shadow: var(--shadow); }
-  .distrito-presentation { width: 100%; max-width: 500px; min-height: 0; aspect-ratio: 16 / 9; margin-inline: auto; border-radius: 18px; }
+  .distrito-presentation { width:100%; max-width:500px; min-height:0; margin-inline:auto; border-radius:18px; }
+  .distrito-auth .login-panel { grid-row:1; padding-top:18px; }
+  .distrito-auth-brand { padding-inline:24px; margin-bottom:0; }
 }
 @media (max-width: 768px) {
   .app aside.side { display: none; }
@@ -2180,3 +2170,59 @@ body.dark .invite-cta{ color: #fbbf24; }
   .distrito-topup-metrics { gap:6px; }
   .distrito-topup-metrics .distrito-admin-metric { padding:8px 6px; font-size:11px; }
 }
+
+/* Account, notifications and the user directory */
+.distrito-account-menu { padding: 8px; min-width: 210px; max-width: calc(100vw - 32px); color:var(--text); background:var(--panel); }
+.distrito-account-label { display:grid; gap:2px; padding:10px; overflow-wrap:anywhere; }
+.distrito-account-label small, .distrito-notice-head small, .distrito-notice-item small { display:block; color:var(--muted); line-height:1.4; }
+#alerts.alerts-panel { width:min(360px,calc(100vw - 24px)); top:76px; left:auto; right:12px; z-index:10020; padding:12px; color:var(--text); }
+.distrito-notice-head { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:0 0 9px; border-bottom:1px solid var(--line); }
+.distrito-notice-list { display:grid; gap:5px; max-height:min(57vh,420px); overflow-y:auto; }
+.distrito-notice-list p { margin:8px; color:var(--muted); }
+.distrito-notice-item { display:grid; grid-template-columns:34px minmax(0,1fr) auto; align-items:center; gap:8px; text-align:left; border:0; border-radius:10px; padding:8px; background:var(--soft); color:var(--text); font:inherit; cursor:pointer; }
+.distrito-notice-item:hover { outline:1px solid var(--blue); outline-offset:-1px; }
+.distrito-notice-icon { display:grid; place-items:center; border-radius:8px; background:var(--panel); min-height:34px; }
+.distrito-directory { padding:0; min-width:0; }
+.distrito-directory-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding:clamp(14px,3vw,26px); border-bottom:1px solid var(--line); }
+.distrito-directory-head h1 { margin:0 0 4px; font-size:clamp(24px,4vw,34px); }
+.distrito-directory-head p { margin:0; color:var(--muted); font-size:14px; }
+.distrito-directory .distrito-directory-new { background:var(--blue); color:#fff; border-color:var(--blue); }
+.distrito-directory-tools { display:grid; gap:12px; padding:14px; }
+.distrito-directory-search { display:grid; grid-template-columns:minmax(0,1fr) minmax(110px,.35fr); gap:8px; }
+.distrito-directory-search label { color:var(--muted); font-size:12px; font-weight:700; }
+.distrito-directory-search input, .distrito-directory-search select { display:block; width:100%; min-height:42px; margin-top:4px; padding:8px; background:var(--soft); color:var(--text); border:1px solid var(--line); border-radius:9px; font:inherit; font-size:16px; }
+.distrito-directory-count { color:var(--muted); font-size:13px; margin:0; padding:10px 14px; border-bottom:1px solid var(--line); }
+.distrito-user-row { display:grid; grid-template-columns:34px minmax(0,1.6fr) minmax(85px,.7fr) minmax(76px,.5fr) minmax(70px,.6fr) auto; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid var(--line); font-size:13px; }
+.distrito-user-initial { width:34px; height:34px; display:grid; place-items:center; background:var(--soft); color:var(--blue); border-radius:10px; font-weight:800; }
+.distrito-user-name { min-width:0; overflow-wrap:anywhere; }
+.distrito-user-name small, .distrito-user-balance small { display:block; color:var(--muted); }
+.distrito-user-role { color:var(--muted); overflow-wrap:anywhere; }
+.distrito-user-status { color:var(--muted); }
+.distrito-user-status[data-active="true"] { color:var(--ok); }
+.distrito-sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.distrito-account-menu button:focus-visible, .distrito-notice-item:focus-visible, .distrito-control:focus-visible, .distrito-directory-search :focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+body.dark .distrito-auth.login { background:#11151d; }
+body.dark .distrito-auth .login-panel, body.dark .distrito-account-menu, body.dark #alerts.alerts-panel { background:#1a202b; }
+body.dark .distrito-directory .distrito-directory-new { color:#101826; background:#a7c9ff; border-color:#a7c9ff; }
+@media (max-width: 980px) {
+  .distrito-user-row { grid-template-columns:34px minmax(0,1fr) auto auto; }
+  .distrito-user-role { grid-column:2; }
+  .distrito-user-status { grid-column:3; }
+  .distrito-user-balance { grid-row:1; grid-column:3; }
+  .distrito-user-row button { grid-column:4; grid-row:1 / span 2; }
+}
+@media (max-width: 600px) {
+  .distrito-auth-brand img { width:37px; height:37px; }
+  .distrito-auth-brand button { font-size:11px; }
+  .distrito-user-row { grid-template-columns:32px minmax(0,1fr) auto; gap:6px; }
+  .distrito-user-row .distrito-user-balance { grid-column:3; }
+  .distrito-user-row button { grid-column:3; grid-row:3; }
+  .distrito-user-status { grid-column:2; }
+  .distrito-account-menu { right:0; left:auto; }
+}
+.distrito-notice-count { position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; font-size:10px; }
+.distrito-notice-count[hidden] { display:none; }
+@media (max-width: 768px) {
+  .user-dropdown.distrito-account-menu { position:absolute !important; top:calc(100% + 6px) !important; bottom:auto !important; left:auto !important; right:0 !important; width:min(244px,calc(100vw - 28px)) !important; overflow:auto; }
+}
+.distrito-auth .login-panel, .distrito-auth form .primary { animation:none !important; }
