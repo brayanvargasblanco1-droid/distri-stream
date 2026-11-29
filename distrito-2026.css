@@ -109,7 +109,7 @@ h1,h2,h3,h4,h5,h6, .greeting-name, .side-brand b, .side-brand em,
 .section-title, .card-header h2, .expiring-card .card-header h2,
 .compras-card .card-header h2, .saldo-info .saldo-amount,
 .carousel-slide h3, .login h1, .modal h2, .dialog-head h2,
-.brand-name, .page-title, .loader-logo{
+.brand-name, .page-title{
   font-family: var(--font-display) !important;
   letter-spacing: -0.022em !important;
 }
@@ -438,24 +438,6 @@ body.dark .modal-content, body.dark .dialog-body, body.dark .dialog-head{
 }
 
 /* ─── 15. LOADER ─────────────────────────────────────────────────────────────── */
-.loader-logo{
-  font-family: var(--font-display) !important;
-  background: linear-gradient(135deg, var(--blue), var(--purple)) !important;
-  -webkit-background-clip: text !important;
-  background-clip: text !important;
-  -webkit-text-fill-color: transparent !important;
-  letter-spacing: -0.02em !important;
-}
-.loader-bar{
-  border-radius: 999px !important;
-  background: rgba(37,99,235,0.10) !important;
-  overflow: hidden !important;
-}
-.loader-bar-fill{
-  background: linear-gradient(90deg, var(--blue), var(--purple), var(--cyan)) !important;
-  box-shadow: 0 0 16px rgba(37,99,235,0.5) !important;
-}
-
 /* ─── 16. SCROLLBAR REFINADO ─────────────────────────────────────────────────── */
 ::-webkit-scrollbar{ width: 8px; height: 8px; }
 ::-webkit-scrollbar-track{ background: transparent; }
@@ -2131,7 +2113,6 @@ body.dark .invite-cta{ color: #fbbf24; }
 .distrito-panel-link { display: inline-flex; align-items: center; gap: 8px; color: var(--blue); text-align: left; }
 .distrito-panel-link svg { flex: 0 0 19px; width: 19px; height: 19px; }
 .distrito-admin-header .top-actions { width: auto; margin: 0; }
-.distrito-admin-header .user-avatar-btn { display:flex; gap:8px; align-items:center; color:var(--text); font:inherit; font-weight:700; white-space:nowrap; cursor:pointer; }
 .distrito-admin-intro { padding: clamp(18px, 4vw, 34px); margin-bottom: 15px; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); }
 .distrito-admin-intro span { font-size: 12px; font-weight: 800; color: var(--blue); }
 .distrito-admin-intro h1 { margin: 4px 0; font-size: clamp(25px, 5vw, 37px); }
@@ -2166,14 +2147,11 @@ body.dark .invite-cta{ color: #fbbf24; }
   .distrito-manage-grid { grid-template-columns: minmax(0,1fr); }
   .top.distrito-admin-header { position:relative; }
   .distrito-panel-link { font-size:11px; padding:5px; }
-  .distrito-admin-header .user-avatar-btn { font-size:11px; }
   .distrito-topup-metrics { gap:6px; }
   .distrito-topup-metrics .distrito-admin-metric { padding:8px 6px; font-size:11px; }
 }
 
 /* Account, notifications and the user directory */
-.distrito-account-menu { padding: 8px; min-width: 210px; max-width: calc(100vw - 32px); color:var(--text); background:var(--panel); }
-.distrito-account-label { display:grid; gap:2px; padding:10px; overflow-wrap:anywhere; }
 .distrito-account-label small, .distrito-notice-head small, .distrito-notice-item small { display:block; color:var(--muted); line-height:1.4; }
 #alerts.alerts-panel { width:min(360px,calc(100vw - 24px)); top:76px; left:auto; right:12px; z-index:10020; padding:12px; color:var(--text); }
 .distrito-notice-head { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:0 0 9px; border-bottom:1px solid var(--line); }
@@ -2202,7 +2180,7 @@ body.dark .invite-cta{ color: #fbbf24; }
 .distrito-sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .distrito-account-menu button:focus-visible, .distrito-notice-item:focus-visible, .distrito-control:focus-visible, .distrito-directory-search :focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
 body.dark .distrito-auth.login { background:#11151d; }
-body.dark .distrito-auth .login-panel, body.dark .distrito-account-menu, body.dark #alerts.alerts-panel { background:#1a202b; }
+body.dark .distrito-auth .login-panel, body.dark #alerts.alerts-panel { background:#1a202b; }
 body.dark .distrito-directory .distrito-directory-new { color:#101826; background:#a7c9ff; border-color:#a7c9ff; }
 @media (max-width: 980px) {
   .distrito-user-row { grid-template-columns:34px minmax(0,1fr) auto auto; }
@@ -2218,13 +2196,10 @@ body.dark .distrito-directory .distrito-directory-new { color:#101826; backgroun
   .distrito-user-row .distrito-user-balance { grid-column:3; }
   .distrito-user-row button { grid-column:3; grid-row:3; }
   .distrito-user-status { grid-column:2; }
-  .distrito-account-menu { right:0; left:auto; }
 }
 .distrito-notice-count { position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; font-size:10px; }
 .distrito-notice-count[hidden] { display:none; }
-@media (max-width: 768px) {
-  .user-dropdown.distrito-account-menu { position:absolute !important; top:calc(100% + 6px) !important; bottom:auto !important; left:auto !important; right:0 !important; width:min(244px,calc(100vw - 28px)) !important; overflow:auto; }
-}
+
 .distrito-auth .login-panel, .distrito-auth form .primary { animation:none !important; }
 
 /* Administrator operation views */
@@ -2267,4 +2242,45 @@ body:has(#modal.show) { overflow:hidden; }
 @media (max-width:480px) {
   .distrito-admin-intro:has(.distrito-admin-total) { display:grid; grid-template-columns:minmax(0,1fr); }
   .distrito-admin-total { width:100%; }
+}
+
+/* Session opening and account controls */
+#loading.loading-overlay {
+  position:fixed; inset:0; z-index:99998; display:none; place-items:center;
+  padding:20px; background:#f5f6f8; color:#172235;
+}
+body.dark #loading.loading-overlay { background:#111722; color:#f1f5fa; }
+#loading.loading-overlay.show { display:grid; }
+.distrito-loading-status { display:flex; align-items:center; gap:12px; font-size:15px; font-weight:700; }
+.distrito-loading-status img { flex:none; border-radius:9px; }
+.app .user-avatar-btn.distrito-account-trigger {
+  width:auto !important; height:auto !important; min-height:44px; padding:4px 9px 4px 5px;
+  display:inline-flex; align-items:center; gap:7px; border:1px solid var(--line); border-radius:12px !important;
+  background:var(--panel); color:var(--text); box-shadow:none !important; font-size:13px; white-space:nowrap;
+}
+.app .distrito-account-trigger > div { flex:none; box-shadow:none !important; }
+.distrito-account-chevron { width:6px; height:6px; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:rotate(45deg); margin:0 2px 3px; }
+#userDropdown {
+  position:fixed; inset:70px 16px auto auto; margin:0; padding:0;
+  width:min(320px,calc(100% - 32px)); max-height:calc(100dvh - 86px); overflow:auto;
+  border:1px solid #d9e0e9; border-radius:17px; background:#fff; color:#172235;
+  box-shadow:0 18px 45px #101c3526;
+}
+body.dark #userDropdown { background:#191f2c; color:#f1f5fa; border-color:#374257; box-shadow:0 18px 45px #0007; }
+#userDropdown::backdrop { background:#10172740; }
+body:has(#userDropdown[open]) { overflow:hidden; }
+.distrito-account-content { padding:10px; }
+.distrito-account-label { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; padding:6px 6px 12px; margin-bottom:5px; border-bottom:1px solid var(--line); }
+.distrito-account-label > div { display:flex; align-items:center; gap:9px; min-width:0; overflow-wrap:anywhere; }
+.distrito-account-label > div > div:first-child { flex:none; }
+.distrito-account-close { display:grid; place-items:center; flex:none; width:36px; height:36px; border:1px solid var(--line); border-radius:9px; background:var(--soft); color:inherit; font-size:21px; cursor:pointer; }
+#userDropdown .user-dropdown-item { min-height:44px; padding:8px 9px; border-radius:8px; font-size:13px; }
+#userDropdown .user-dropdown-item:hover { background:var(--soft); }
+#userDropdown .user-dropdown-item.danger { color:#b52c39; }
+body.dark #userDropdown .user-dropdown-item.danger { color:#ffa5ad; }
+@media (max-width:600px) {
+  #userDropdown { inset:auto 0 0; width:100%; max-width:none; max-height:calc(100dvh - 16px); border-radius:20px 20px 0 0; }
+  .distrito-account-content { padding:12px 14px calc(12px + env(safe-area-inset-bottom)); }
+  .app .user-avatar-btn.distrito-account-trigger { padding:4px 6px; }
+  .distrito-account-trigger-label { display:none; }
 }
