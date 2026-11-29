@@ -2156,7 +2156,7 @@
 
   </style>
   <!-- Visual transformation overlay 2026 (carga al final para sobrescribir) -->
-  <link rel="stylesheet" href="distrito-2026.css?v=9">
+  <link rel="stylesheet" href="distrito-2026.css?v=10">
   <style>
     /* Banner PWA: encima de la barra móvil (nav fija z 9999). Regla global al
        final del <head> para ganar la cascada siempre. */
@@ -2656,7 +2656,8 @@
       // a /health distingue "sin internet" de "el navegador/dispositivo bloquea
       // la conexión" (VPN, antivirus, bloqueador de anuncios, cookies de 3ros).
       let res=null, lastErr=null;
-      const attempts=path==="topups" && opt.method==="PATCH" ? 1 : 3;
+      const isAdminWrite=opt.method==="PATCH" && /^(topups|users|orders)(?:\/|$)/.test(path);
+      const attempts=isAdminWrite?1:3;
       for(let intento=0;intento<attempts&&!res;intento++){
         const ctrl=new AbortController();
         const timer=setTimeout(()=>ctrl.abort(),10000);
@@ -3115,7 +3116,7 @@
       btn.querySelector(".btn-text").textContent="Entrando…";
       try{
         const res=await api("login",{method:"POST",body:JSON.stringify({email,password})});
-        if(res.blocked || ["Bloqueado","Inactivo"].includes(res.user?.status)){
+        if(res.blocked || ["Bloqueado","Inactivo","Suspendido"].includes(res.user?.status)){
           showBlockedModal();
           return;
         }
@@ -3815,6 +3816,7 @@
       const activeUsers=state.users.filter(u=>(u.status||"Activo")==="Activo").length;
       const active=state.orders.filter(o=>matchesSalesStatus(o,"active")).length;
       const expiring=state.orders.filter(o=>matchesSalesStatus(o,"expiring")).length;
+      const invoiced=operationalSalesTotal(state.orders);
       const name=String(state.user?.name||"").trim().split(/\s+/)[0];
       const metrics=[
         [icons.orders,"Ventas activas",active,"Órdenes vigentes","openSalesStatus('active')"],
@@ -3822,7 +3824,8 @@
         [icons.wallet,"Recargas por aprobar",pendingTopups,"Pagos pendientes de revisión","openPendingTopups()"],
         [icons.history,"Cuentas por vencer",expiring,"En los próximos 7 días","openSalesStatus('expiring')"]
       ];
-      return `<section class="distrito-admin-intro"><div><span>Sesión de administrador</span><h1>${name?"Hola, "+esc(name):"Panel de administración"}</h1><p>Revisa las ventas, los próximos vencimientos y los pagos pendientes.</p></div></section>
+      return `<section class="distrito-admin-intro"><div><span>Sesión de administrador</span><h1>${name?"Hola, "+esc(name):"Panel de administración"}</h1><p>Ventas, usuarios y recargas</p></div>
+        <button type="button" class="distrito-admin-total" onclick="openSalesStatus('all')"><span>Ventas acumuladas</span><strong>${money(invoiced)}</strong><small>${state.orders.length} operaciones en el historial</small></button></section>
       <section class="distrito-admin-metrics" aria-label="Estado de la operación">
         ${metrics.map(([icon,label,count,detail,action])=>`<button type="button" class="distrito-admin-metric" onclick="${action}"><span class="distrito-admin-icon">${icon}</span><span>${label}</span><strong>${count}</strong><small>${detail}</small></button>`).join("")}
       </section>
@@ -5221,7 +5224,7 @@
       });
     }
     // ─── VENTAS (SOLO ADMIN: control total de todas las órdenes) ────────
-    let salesFilter = { q: "", status: "all", page: 1 };
+    let salesFilter = { q: "", status: "all", page: 1, userId: "" };
     const SALES_PAGE = 20;
     function matchesSalesStatus(order,status){
       const closed=["Cancelado","Reembolsado"].includes(order.status);
@@ -5235,27 +5238,34 @@
       if(status==="active") return left>=0;
       return status==="expiring" && left>=0 && left<=7;
     }
-    function openSalesStatus(status){
-      salesFilter={q:"",status,page:1};
+    function operationalSalesTotal(orders){
+      return orders.filter(o=>["Pagado","Enviado","Entregado"].includes(o.status))
+        .reduce((sum,o)=>sum+Number(o.amount ?? o.total ?? 0),0);
+    }
+    function openSalesStatus(status,userId=""){
+      salesFilter={q:"",status,page:1,userId};
+      closeModal();
       setView("sales");
     }
     function sales(){
       if(!isAdmin()) return "";
-      const all=state.orders || [];
-      const revenue=all.filter(o=>!matchesSalesStatus(o,"closed")).reduce((sum,o)=>sum+Number(o.amount ?? o.total ?? 0),0);
+      const all=state.orders.filter(order=>!salesFilter.userId || order.user_id===salesFilter.userId);
+      const revenue=operationalSalesTotal(all);
+      const selectedUser=state.users.find(user=>user.id===salesFilter.userId);
       const tabs=[["all","Todas"],["active","Activas"],["expiring","Por vencer"],["expired","Vencidas"],["closed","Canceladas"]];
       return `<section class="card" style="padding:0;overflow:hidden">
         <div style="padding:20px 24px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
           <div>
             <div style="font-size:10px;font-weight:800;color:var(--blue);text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px">CONTROL DE VENTAS</div>
             <h2 style="margin:0;font-size:20px;font-weight:900">Ventas</h2>
-            <p class="muted" style="margin:4px 0 0;font-size:12px">${all.length} órdenes · ${money(revenue)} en ventas válidas</p>
+            <p class="muted" style="margin:4px 0 0;font-size:12px">${all.length} órdenes · ${money(revenue)} en ventas pagadas o entregadas</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button onclick="exportSalesCsv()" style="padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font-size:11px;font-weight:700;cursor:pointer">⬇️ Exportar CSV</button>
           </div>
         </div>
-        <div style="padding:14px 20px;border-bottom:1px solid var(--line)">
+        <div class="distrito-sales-filter-panel">
+          ${selectedUser?`<div class="distrito-user-sales-filter"><span>Ventas de <strong>${esc(selectedUser.name||selectedUser.email)}</strong></span><button type="button" class="distrito-control" onclick="openSalesStatus('all')">Ver todas</button></div>`:""}
           <div class="distrito-sales-filters">
             <input id="salesSearch" type="search" aria-label="Buscar ventas" value="${esc(salesFilter.q||'')}" oninput="salesFilter.q=this.value;salesFilter.page=1;renderSalesList()" placeholder="Buscar código, producto o cliente..." style="flex:1;min-width:200px;padding:10px 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font-size:13px">
             <div class="distrito-filter-tray">${tabs.map(([key,label])=>`<button type="button" aria-pressed="${salesFilter.status===key}" onclick="salesFilter.status='${key}';salesFilter.page=1;renderApp()">${label} <small>${all.filter(o=>matchesSalesStatus(o,key)).length}</small></button>`).join("")}</div>
@@ -5267,7 +5277,7 @@
     function filteredSales(){
       const q=(salesFilter.q || "").trim().toLowerCase();
       const usersById=new Map(state.users.map(user=>[user.id,user]));
-      let rows=state.orders.filter(o=>matchesSalesStatus(o,salesFilter.status));
+      let rows=state.orders.filter(o=>(!salesFilter.userId || o.user_id===salesFilter.userId) && matchesSalesStatus(o,salesFilter.status));
       if(q) rows=rows.filter(o=>{
         const user=usersById.get(o.user_id);
         return [o.code,o.product_name,o.client_name,user?.name,user?.email].some(value=>String(value||"").toLowerCase().includes(q));
@@ -5301,19 +5311,13 @@
         else if(left !== null && left <= 7) statusBadge = `<span style="display:inline-block;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:800;background:rgba(217,119,6,.1);color:#d97706">🟡 Vence ${left}d</span>`;
         else statusBadge = `<span style="display:inline-block;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:800;background:rgba(16,185,129,.1);color:#10b981">✅ Activa</span>`;
         const actions=`<button class="distrito-control" onclick="openSalesOrder('${o.id}')">Ver detalle</button>`;
-        return `<div style="display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap">
-          <div style="width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#667eea,#764ba2);display:grid;place-items:center;color:#fff;font-weight:900;font-size:13px;flex-shrink:0">${esc(serviceName(o.product_name||"P").slice(0,1).toUpperCase())}</div>
-          <div style="flex:1;min-width:180px">
-            <div style="font-weight:800;font-size:13px">${esc(o.product_name||"Producto")}</div>
-            <div style="font-size:11px;color:var(--muted)">${esc(o.code||"Sin código")} · ${esc(o.client_name || user.name || user.email || "Usuario")}</div>
-          </div>
-          <div style="text-align:right;min-width:110px">
-            <div style="font-weight:900;font-size:14px">${money(o.amount ?? o.total ?? 0)}</div>
-            <div style="font-size:10px;color:var(--muted)">${o.created_at ? formatDate(o.created_at) : "-"}</div>
-          </div>
-          <div style="min-width:120px">${statusBadge}</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">${actions}</div>
-        </div>`;
+        return `<article class="distrito-sales-row">
+          <div class="distrito-sale-identity"><strong>${esc(o.product_name||"Producto")}</strong>
+            <small>${esc(o.code||"Sin código")} · ${esc(o.client_name || user.name || user.email || "Usuario")}</small></div>
+          <div class="distrito-sale-value"><strong>${money(o.amount ?? o.total ?? 0)}</strong><small>${o.created_at ? formatDate(o.created_at) : "Sin fecha de compra"}</small></div>
+          <div class="distrito-sale-state">${statusBadge}${o.expires_at?`<small>Vence ${esc(formatDate(o.expires_at))}</small>`:""}</div>
+          ${actions}
+        </article>`;
       }).join("");
       const pager = totalPages > 1 ? `<div style="display:flex;justify-content:center;gap:8px;padding:14px">
         <button onclick="salesFilter.page=Math.max(1,salesFilter.page-1);renderSalesList()" ${salesFilter.page<=1?"disabled":""} style="padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;font-size:12px;font-weight:700">←</button>
@@ -5399,14 +5403,16 @@
             <div style="font-size:11px;color:var(--muted);margin-top:4px">${esc(o.code||"")} · ${esc(o.client_name||"Usuario")}</div>
             <div style="font-size:20px;font-weight:900;color:#ef4444;margin-top:8px">${money(amount)}</div>
           </div>
-          <p style="font-size:12px;color:var(--muted);text-align:center;margin-bottom:16px">Se devolverá <b>${money(amount)}</b> al saldo del comprador y la venta pasará a <b>Cancelado</b>. Esto no se puede deshacer.</p>
+          <p style="font-size:12px;color:var(--muted);text-align:center;margin-bottom:16px">Se devolverá <b>${money(amount)}</b> al saldo del comprador y la venta pasará a <b>Reembolsado</b>. Esto no se puede deshacer.</p>
           <div style="display:flex;gap:8px">
             <button onclick="closeModal()" style="flex:1;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font-size:13px;font-weight:700;cursor:pointer">No cancelar</button>
-            <button onclick="cancelSale('${id}','Reembolsado');closeModal()" style="flex:1;padding:12px;border:0;border-radius:10px;background:#ef4444;color:#fff;font-size:13px;font-weight:700;cursor:pointer">💸 Cancelar y reembolsar</button>
+            <button onclick="cancelSale('${id}','Reembolsado',this)" style="flex:1;padding:12px;border:0;border-radius:10px;background:#ef4444;color:#fff;font-size:13px;font-weight:700;cursor:pointer">💸 Cancelar y reembolsar</button>
           </div>
         </div>`);
     }
-    async function cancelSale(id, status){
+    async function cancelSale(id,status,button){
+      if(button?.disabled) return;
+      if(button) button.disabled=true;
       try{
         showLoading("Cancelando venta...");
         await api("orders/" + id, { method:"PATCH", body: JSON.stringify({ status }) });
@@ -5414,7 +5420,7 @@
         toast("Venta cancelada y saldo devuelto", "ok");
         await boot();
       }catch(e){ toast(e.message, "bad"); }
-      finally{ hideLoading(); }
+      finally{ if(button) button.disabled=false; hideLoading(); }
     }
     function confirmDeleteSale(id){
       const o = (state.orders||[]).find(x => x.id === id);
@@ -5445,8 +5451,8 @@
     function exportSalesCsv(){
       const rows = filteredSales();
       if(!rows.length) return toast("No hay ventas para exportar", "bad");
-      const head = "Codigo;Producto;Cliente;Monto;Estado;Vencimiento;Fecha;Datos";
-      const body = rows.map(o => [o.code||"", o.product_name||"", o.client_name||"", o.amount??o.total??0, o.status||"", o.expires_at||"", o.created_at||"", o.delivered_data||""].map(csvCell).join(";")).join("\n");
+      const head = "Codigo;Producto;Cliente;Monto;Estado;Vencimiento;Fecha";
+      const body = rows.map(o => [o.code||"", o.product_name||"", o.client_name||"", o.amount??o.total??0, o.status||"", o.expires_at||"", o.created_at||""].map(csvCell).join(";")).join("\n");
       downloadFile("distrito-ventas.csv", "\ufeff" + head + "\n" + body);
     }
     function orders(){
@@ -7074,341 +7080,142 @@
       </tr>`;
     }
     function openUserModal(id){
-      const u=state.users.find(x=>x.id===id); if(!u) return;
-      const isProtected=u.email==="vargasblancobrayan@gmail.com";
-      const isBlocked=u.status==="Bloqueado";
-      const role=u.role||"Cliente";
-      const roleColor=role==="Administrador"?"#f59e0b":role==="Revendedor"?"#667eea":"#10b981";
-      const avatarBg=role==="Administrador"?"#f59e0b":role==="Revendedor"?"#667eea":"#10b981";
-      const balance=u.balance||0;
-      const margin=u.margin||0;
-      const statusText=esc(u.status || "Activo");
-      const statusColor=(!u.status||u.status==="Activo")?"#067455":"#9f3434";
-      const blockBtn=isBlocked?"Desbloquear":"Bloquear";
-      const blockAct=isBlocked?"unblockUser":"blockUser";
-      const blockIcon=isBlocked?'<path d="M7 11V7a5 5 0 0 1 9.9-1"/>':'<path d="M7 11V7a5 5 0 0 1 10 0v4"/>';
-      const uid=u.id.replace(/'/g,"\\'");
-      const uname=String(u.name||"").replace(/'/g,"\\'");
-      
-      openModal(
-        '<div style="font-family:system-ui,-apple-system,sans-serif">'+
-          '<div style="background:#1a2434;padding:32px 24px 24px;text-align:center;border-radius:16px 16px 0 0;position:relative">'+
-            '<button onclick="closeModal()" style="position:absolute;top:16px;right:16px;width:36px;height:36px;border-radius:50%;border:none;background:rgba(255,255,255,.2);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center">×</button>'+
-            '<div style="width:72px;height:72px;border-radius:50%;background:'+avatarBg+';margin:0 auto 16px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:bold;color:#fff;box-shadow:0 4px 20px rgba(0,0,0,.2);border:4px solid rgba(255,255,255,.3)">'+esc((u.name||"?").charAt(0).toUpperCase())+'</div>'+
-            '<h2 style="margin:0 0 4px;color:#fff;font-size:22px;font-weight:700">'+esc(u.name||"Usuario")+'</h2>'+
-            '<p style="margin:0;color:rgba(255,255,255,.8);font-size:13px">'+esc(u.email||"")+'</p>'+
-            '<div style="display:flex;gap:8px;justify-content:center;margin-top:16px">'+
-              '<span style="background:'+roleColor+';color:#fff;padding:6px 14px;border-radius:20px;font-size:11px;font-weight:700">'+esc(role)+'</span>'+
-              '<span style="background:'+statusColor+';color:#fff;padding:6px 14px;border-radius:20px;font-size:11px;font-weight:700">'+statusText+'</span>'+
-            '</div>'+
-          '</div>'+
-          '<div style="display:grid;grid-template-columns:repeat(3,1fr);background:var(--panel);padding:16px;gap:1px">'+
-            '<div style="background:var(--soft);padding:14px;text-align:center">'+
-              '<div style="color:#667eea;font-size:18px;font-weight:800">$'+balance.toLocaleString('es-CO')+'</div>'+
-              '<div style="color:var(--muted);font-size:10px;text-transform:uppercase;margin-top:2px">Saldo</div>'+
-            '</div>'+
-            '<div style="background:var(--soft);padding:14px;text-align:center">'+
-              '<div style="color:'+roleColor+';font-size:18px;font-weight:800">'+margin+'%</div>'+
-              '<div style="color:var(--muted);font-size:10px;text-transform:uppercase;margin-top:2px">Margen</div>'+
-            '</div>'+
-            '<div style="background:var(--soft);padding:14px;text-align:center">'+
-              '<div style="color:#fff;font-size:14px;font-weight:800">'+(u.id||"").slice(0,8)+'</div>'+
-              '<div style="color:var(--muted);font-size:10px;text-transform:uppercase;margin-top:2px">ID</div>'+
-            '</div>'+
-          '</div>'+
-          '<div style="padding:20px;background:var(--panel)">'+
-            '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px">'+
-              '<button onclick="closeModal();setTimeout(function(){openEditUser(\''+uid+'\')},100)" style="padding:16px 12px;background:rgba(139,92,246,.1);border:2px solid rgba(139,92,246,.3);border-radius:14px;cursor:pointer;transition:all .2s" onmouseover="this.style.background=\'rgba(139,92,246,.2)\';this.style.transform=\'translateY(-2px)\'" onmouseout="this.style.background=\'rgba(139,92,246,.1)\';this.style.transform=\'\'">'+
-                '<svg style="width:24px;height:24px;margin:0 auto 8px;display:block" viewBox="0 0 24 24" fill="none" stroke="#8b5cf6" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>'+
-                '<span style="font-size:11px;font-weight:700;color:#8b5cf6">Editar</span>'+
-              '</button>'+
-              '<button onclick="closeModal();setTimeout(function(){'+blockAct+'(\''+uid+'\',\''+uname+'\')},100)" style="padding:16px 12px;background:rgba(245,158,11,.1);border:2px solid rgba(245,158,11,.3);border-radius:14px;cursor:pointer;transition:all .2s" onmouseover="this.style.background=\'rgba(245,158,11,.2)\';this.style.transform=\'translateY(-2px)\'" onmouseout="this.style.background=\'rgba(245,158,11,.1)\';this.style.transform=\'\'">'+
-                '<svg style="width:24px;height:24px;margin:0 auto 8px;display:block" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/>'+blockIcon+'</svg>'+
-                '<span style="font-size:11px;font-weight:700;color:#f59e0b">'+blockBtn+'</span>'+
-              '</button>'+
-              '<button onclick="closeModal();setTimeout(function(){openResetPass(\''+uid+'\',\''+uname+'\')},100)" style="padding:16px 12px;background:rgba(8,119,255,.1);border:2px solid rgba(8,119,255,.3);border-radius:14px;cursor:pointer;transition:all .2s" onmouseover="this.style.background=\'rgba(8,119,255,.2)\';this.style.transform=\'translateY(-2px)\'" onmouseout="this.style.background=\'rgba(8,119,255,.1)\';this.style.transform=\'\'">'+
-                '<svg style="width:24px;height:24px;margin:0 auto 8px;display:block" viewBox="0 0 24 24" fill="none" stroke="#0877ff" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>'+
-                '<span style="font-size:11px;font-weight:700;color:#0877ff">Nueva Clave</span>'+
-              '</button>'+
-            '</div>'+
-            '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">'+
-              '<button onclick="copyText(\''+(u.id||u.email)+'\');toast(\'ID copiado\')" style="padding:16px 12px;background:rgba(102,126,234,.1);border:2px solid rgba(102,126,234,.3);border-radius:14px;cursor:pointer;transition:all .2s" onmouseover="this.style.background=\'rgba(102,126,234,.2)\';this.style.transform=\'translateY(-2px)\'" onmouseout="this.style.background=\'rgba(102,126,234,.1)\';this.style.transform=\'\'">'+
-                '<svg style="width:24px;height:24px;margin:0 auto 8px;display:block" viewBox="0 0 24 24" fill="none" stroke="#667eea" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'+
-                '<span style="font-size:11px;font-weight:700;color:#667eea">Copiar ID</span>'+
-              '</button>'+
-              '<button onclick="closeModal();setTimeout(function(){openQrCode(\''+uid+'\')},100)" style="padding:16px 12px;background:rgba(16,185,129,.1);border:2px solid rgba(16,185,129,.3);border-radius:14px;cursor:pointer;transition:all .2s" onmouseover="this.style.background=\'rgba(16,185,129,.2)\';this.style.transform=\'translateY(-2px)\'" onmouseout="this.style.background=\'rgba(16,185,129,.1)\';this.style.transform=\'\'">'+
-                '<svg style="width:24px;height:24px;margin:0 auto 8px;display:block" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h2v2h-2zM18 14h3M14 18h3"/></svg>'+
-                '<span style="font-size:11px;font-weight:700;color:#10b981">Ver QR</span>'+
-              '</button>'+
-              '<button onclick="closeModal();setTimeout(function(){deleteUser(\''+uid+'\',\''+uname+'\')},100)" style="padding:16px 12px;background:rgba(239,68,68,.1);border:2px solid rgba(239,68,68,.3);border-radius:14px;cursor:pointer;transition:all .2s" onmouseover="this.style.background=\'rgba(239,68,68,.2)\';this.style.transform=\'translateY(-2px)\'" onmouseout="this.style.background=\'rgba(239,68,68,.1)\';this.style.transform=\'\'">'+
-                '<svg style="width:24px;height:24px;margin:0 auto 8px;display:block" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>'+
-                '<span style="font-size:11px;font-weight:700;color:#ef4444">Eliminar</span>'+
-              '</button>'+
-            '</div>'+
-          '</div>'+
-          '<div style="padding:0 20px 20px;background:var(--panel)">'+
-            '<button onclick="closeModal()" style="width:100%;padding:14px;background:transparent;border:2px solid var(--line);border-radius:12px;color:var(--text);font-size:14px;font-weight:700;cursor:pointer;transition:all .2s" onmouseover="this.style.borderColor=\'#667eea\';this.style.color=\'#667eea\'" onmouseout="this.style.borderColor=\'var(--line)\';this.style.color=\'var(--text)\'">Cerrar</button>'+
-          '</div>'+
-        '</div>'
-      );
+      const user=state.users.find(item=>item.id===id);
+      if(!isAdmin() || !user) return;
+      const status=user.status||"Activo";
+      const canManage=user.id!==state.user.id;
+      const back=`<button type="button" class="close" onclick="closeModal()" aria-label="Cerrar">×</button>`;
+      openModal(`<section class="distrito-user-manage" data-user-id="${esc(user.id)}">
+        <div class="dialog-head"><div><small class="muted">Gestionar usuario</small><h2>${esc(user.name||"Usuario")}</h2></div>${back}</div>
+        <p class="distrito-manage-email">${esc(user.email||"")}</p>
+        <dl class="distrito-manage-summary"><div><dt>Rol</dt><dd>${esc(user.role||"Cliente")}</dd></div><div><dt>Estado</dt><dd>${esc(status)}</dd></div><div><dt>Saldo</dt><dd>${money(user.balance)}</dd></div></dl>
+        <div class="distrito-manage-actions">
+          <button type="button" class="distrito-control" onclick="openEditUser(this.closest('[data-user-id]').dataset.userId)">Editar</button>
+          ${canManage?`
+            <button type="button" class="distrito-control" onclick="openResetPass(this.closest('[data-user-id]').dataset.userId)">Nueva clave</button>
+            ${status!=="Activo"?`<button type="button" class="distrito-control" onclick="unblockUser(this.closest('[data-user-id]').dataset.userId)">Activar acceso</button>`:""}
+            ${status==="Activo"?`<button type="button" class="distrito-control" onclick="changeUserAccess(this.closest('[data-user-id]').dataset.userId,'Inactivo')">Desactivar</button>`:""}
+            ${status!=="Bloqueado"?`<button type="button" class="distrito-control" onclick="blockUser(this.closest('[data-user-id]').dataset.userId)">Bloquear</button>`:""}
+          `:""}
+          <button type="button" class="distrito-control" onclick="openUserInvite(this.closest('[data-user-id]').dataset.userId)">Enlace de invitación</button>
+          <button type="button" class="distrito-control" onclick="copyText(this.closest('[data-user-id]').dataset.userId)">Copiar ID</button>
+          <button type="button" class="distrito-control" onclick="openSalesStatus('all',this.closest('[data-user-id]').dataset.userId)">Ver ventas</button>
+          ${canManage?`<button type="button" class="distrito-control danger" onclick="deleteUser(this.closest('[data-user-id]').dataset.userId)">Eliminar cuenta</button>`:""}
+        </div>
+      </section>`);
     }
-
-
+    function userAdminForm(user,title,fields,label,handler,destructive=false){
+      openModal(`<form class="distrito-user-form">
+        <div class="dialog-head"><div><small class="muted">${esc(user.name||user.email||"Usuario")}</small><h2>${title}</h2></div><button type="button" class="close" onclick="closeModal()" aria-label="Cerrar">×</button></div>
+        ${fields}
+        <p class="distrito-form-error" role="alert" hidden></p>
+        <div class="distrito-sale-actions">
+          <button type="button" class="distrito-control" data-back>Volver</button>
+          <button type="submit" class="distrito-control ${destructive?"danger":"distrito-directory-new"}">${label}</button>
+        </div>
+      </form>`);
+      const form=$("#modal form");
+      form.querySelector("[data-back]").onclick=()=>openUserModal(user.id);
+      form.onsubmit=async event=>{
+        event.preventDefault();
+        const submit=form.querySelector("[type=submit]"), error=form.querySelector("[role=alert]");
+        if(submit.disabled) return;
+        submit.disabled=true;
+        error.hidden=true;
+        try{await handler(new FormData(form));}
+        catch(e){error.textContent=e.message || "No se pudo guardar el cambio.";error.hidden=false;}
+        finally{submit.disabled=false;}
+      };
+    }
+    async function saveManagedUser(user,patch,message){
+      const sessionUser=state.user?.id;
+      const result=await api("users",{method:"PATCH",body:JSON.stringify({id:user.id,...patch})});
+      if(state.user?.id!==sessionUser) return;
+      const profile=Array.isArray(result)?result[0]:result?.user;
+      const {password,balance_reason,balance_delta,...visiblePatch}=patch;
+      state.users=state.users.map(item=>item.id===user.id?{...item,...visiblePatch,...profile}:item);
+      if(state.user?.id===user.id) state.user={...state.user,...visiblePatch,...profile};
+      closeModal();
+      renderApp();
+      toast(message,"ok");
+    }
     function openEditUser(id){
-      var u=state.users.find(function(x){return x.id===id});
-      if(!u) return;
-      var rol=u.role||"Cliente";
-      var saldo=u.balance||0;
-      var margen=u.margin||0;
-      var estado=u.status||"Activo";
-      var uid=u.id;
-      
-      var modalHtml='<div style="padding:20px">';
-      
-      // Header
-      modalHtml+='<div style="background:linear-gradient(135deg,#667eea,#764ba2);margin:-20px -20px 20px -20px;padding:20px;text-align:center;border-radius:12px 12px 0 0">';
-      modalHtml+='<h2 style="margin:0 0 5px;color:#fff;font-size:18px">EDITAR USUARIO</h2>';
-      modalHtml+='<p style="margin:0;color:rgba(255,255,255,0.8);font-size:12px">'+(u.name||"Usuario")+'</p>';
-      modalHtml+='</div>';
-      
-      // ROL
-      modalHtml+='<div style="margin-bottom:20px">';
-      modalHtml+='<div style="font-size:11px;font-weight:800;color:#888;margin-bottom:8px">ROL</div>';
-      modalHtml+='<div style="display:flex;gap:8px">';
-      modalHtml+='<button id="r0" type="button" onclick="selRol(0)" style="flex:1;padding:12px;border:2px solid '+(rol==="Cliente"?"#10b981":"#ddd")+';border-radius:10px;background:'+(rol==="Cliente"?"rgba(16,185,129,0.15)":"#fff")+';cursor:pointer">';
-      modalHtml+='<div style="font-size:20px;text-align:center">👤</div><div style="font-size:11px;font-weight:700;color:'+(rol==="Cliente"?"#10b981":"#888")+'">Cliente</div></button>';
-      modalHtml+='<button id="r1" type="button" onclick="selRol(1)" style="flex:1;padding:12px;border:2px solid '+(rol==="Revendedor"?"#667eea":"#ddd")+';border-radius:10px;background:'+(rol==="Revendedor"?"rgba(102,126,234,0.15)":"#fff")+';cursor:pointer">';
-      modalHtml+='<div style="font-size:20px;text-align:center">👥</div><div style="font-size:11px;font-weight:700;color:'+(rol==="Revendedor"?"#667eea":"#888")+'">Revendedor</div></button>';
-      modalHtml+='<button id="r2" type="button" onclick="selRol(2)" style="flex:1;padding:12px;border:2px solid '+(rol==="Administrador"?"#f59e0b":"#ddd")+';border-radius:10px;background:'+(rol==="Administrador"?"rgba(245,158,11,0.15)":"#fff")+';cursor:pointer">';
-      modalHtml+='<div style="font-size:20px;text-align:center">🛡️</div><div style="font-size:11px;font-weight:700;color:'+(rol==="Administrador"?"#f59e0b":"#888")+'">Admin</div></button>';
-      modalHtml+='</div></div>';
-      
-      // SALDO
-      modalHtml+='<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:15px;margin-bottom:15px">';
-      modalHtml+='<div style="display:flex;justify-content:space-between;margin-bottom:10px">';
-      modalHtml+='<span style="font-size:11px;font-weight:800;color:#166534">SALDO ACTUAL</span>';
-      modalHtml+='<span style="background:#16a34a;color:#fff;padding:4px 10px;border-radius:16px;font-size:13px;font-weight:800">$'+saldo.toLocaleString('es-CO')+'</span>';
-      modalHtml+='</div>';
-      modalHtml+='<div style="display:flex;gap:8px;align-items:center">';
-      modalHtml+='<button id="sa" type="button" onclick="setSaldoOp(1)" style="padding:10px 12px;background:#dcfce7;border:2px solid #16a34a;border-radius:8px;color:#16a34a;font-size:11px;font-weight:700;cursor:pointer">+ Agregar</button>';
-      modalHtml+='<button id="sq" type="button" onclick="setSaldoOp(-1)" style="padding:10px 12px;background:#fff;border:2px solid #ddd;border-radius:8px;color:#888;font-size:11px;font-weight:700;cursor:pointer">- Quitar</button>';
-      modalHtml+='<input id="si" type="number" placeholder="0" oninput="calcSaldo()" style="flex:1;padding:10px;border:2px solid #ddd;border-radius:8px;font-size:14px;font-weight:700;text-align:center">';
-      modalHtml+='<span style="font-size:16px;color:#888">=</span>';
-      modalHtml+='<span id="sr" style="background:#e0e7ff;padding:8px 12px;border-radius:8px;font-size:14px;font-weight:800;color:#4338ca">$'+saldo.toLocaleString('es-CO')+'</span>';
-      modalHtml+='</div></div>';
-      
-      // MOTIVO DEL AJUSTE DE SALDO
-      modalHtml+='<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:15px;margin-bottom:15px">';
-      modalHtml+='<div style="display:flex;justify-content:space-between;margin-bottom:8px">';
-      modalHtml+='<span style="font-size:11px;font-weight:800;color:#92400e">📝 MOTIVO DEL AJUSTE DE SALDO</span>';
-      modalHtml+='<span style="font-size:10px;color:#b45309">Obligatorio si cambias el saldo</span>';
-      modalHtml+='</div>';
-      modalHtml+='<input id="motivoInput" type="text" placeholder="Ej: Bono de bienvenida, Corrección de recarga, Descuento promocional..." style="width:100%;box-sizing:border-box;padding:10px;border:2px solid #fde68a;border-radius:8px;font-size:13px">';
-      modalHtml+='</div>';
-      
-      // MARGEN
-      modalHtml+='<div style="background:#faf5ff;border:1px solid #e9d5ff;border-radius:12px;padding:15px;margin-bottom:15px">';
-      modalHtml+='<div style="display:flex;justify-content:space-between;margin-bottom:10px">';
-      modalHtml+='<span style="font-size:11px;font-weight:800;color:#6b21a8">MARGEN ACTUAL</span>';
-      modalHtml+='<span style="background:#9333ea;color:#fff;padding:4px 10px;border-radius:16px;font-size:13px;font-weight:800">'+margen+'%</span>';
-      modalHtml+='</div>';
-      modalHtml+='<div style="display:flex;gap:8px;align-items:center">';
-      modalHtml+='<button id="ma" type="button" onclick="setMargenOp(1)" style="padding:10px 12px;background:#f3e8ff;border:2px solid #9333ea;border-radius:8px;color:#9333ea;font-size:11px;font-weight:700;cursor:pointer">+ Agregar</button>';
-      modalHtml+='<button id="mq" type="button" onclick="setMargenOp(-1)" style="padding:10px 12px;background:#fff;border:2px solid #ddd;border-radius:8px;color:#888;font-size:11px;font-weight:700;cursor:pointer">- Quitar</button>';
-      modalHtml+='<input id="mi" type="number" placeholder="0" oninput="calcMargen()" style="flex:1;padding:10px;border:2px solid #ddd;border-radius:8px;font-size:14px;font-weight:700;text-align:center">';
-      modalHtml+='<span style="font-size:16px;color:#888">=</span>';
-      modalHtml+='<span id="mr" style="background:#f3e8ff;padding:8px 12px;border-radius:8px;font-size:14px;font-weight:800;color:#9333ea">'+margen+'%</span>';
-      modalHtml+='</div></div>';
-      
-      // ESTADO
-      modalHtml+='<div style="margin-bottom:20px">';
-      modalHtml+='<div style="font-size:11px;font-weight:800;color:#888;margin-bottom:8px">ESTADO</div>';
-      modalHtml+='<div style="display:flex;gap:8px">';
-      modalHtml+='<button id="e0" type="button" onclick="selEstado(0)" style="flex:1;padding:12px;border:2px solid '+(estado==="Activo"?"#10b981":"#ddd")+';border-radius:10px;background:'+(estado==="Activo"?"rgba(16,185,129,0.15)":"#fff")+';cursor:pointer">';
-      modalHtml+='<div style="font-size:12px;font-weight:700;color:'+(estado==="Activo"?"#10b981":"#888")+'">✅ Activo</div></button>';
-      modalHtml+='<button id="e1" type="button" onclick="selEstado(1)" style="flex:1;padding:12px;border:2px solid '+(estado==="Bloqueado"?"#8b5cf6":"#ddd")+';border-radius:10px;background:'+(estado==="Bloqueado"?"rgba(139,92,246,0.15)":"#fff")+';cursor:pointer">';
-      modalHtml+='<div style="font-size:12px;font-weight:700;color:'+(estado==="Bloqueado"?"#8b5cf6":"#888")+'">🔒 Bloqueado</div></button>';
-      modalHtml+='</div></div>';
-      
-      // BOTON GUARDAR
-      modalHtml+='<button type="button" onclick="guardarEdicion()" style="width:100%;padding:14px;border:none;border-radius:12px;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;font-size:14px;font-weight:800;cursor:pointer">💾 GUARDAR CAMBIOS</button>';
-      
-      modalHtml+='</div>';
-      
-      // Variables y funciones
-      modalHtml+='<script>';
-      modalHtml+='var rolSel="'+rol+'";var estSel="'+estado+'";';
-      modalHtml+='var salOrig='+saldo+';var marOrig='+margen+';';
-      modalHtml+='var salOp=1;var marOp=1;';
-      modalHtml+='var userId="'+uid+'";';
-      modalHtml+='var nomsRol=["Cliente","Revendedor","Administrador"];';
-      modalHtml+='var colsRol=["#10b981","#667eea","#f59e0b"];';
-      modalHtml+='var nomsEst=["Activo","Bloqueado"];';
-      modalHtml+='var colsEst=["#10b981","#8b5cf6"];';
-      modalHtml+='function selRol(i){rolSel=nomsRol[i];for(var j=0;j<3;j++){var b=document.getElementById("r"+j);if(b){b.style.borderColor=(j===i)?colsRol[j]:"#ddd";b.style.background=(j===i)?colsRol[j]+"20":"#fff";}}}';
-      modalHtml+='function selEstado(i){estSel=nomsEst[i];for(var j=0;j<2;j++){var b=document.getElementById("e"+j);if(b){b.style.borderColor=(j===i)?colsEst[j]:"#ddd";b.style.background=(j===i)?colsEst[j]+"20":"#fff";}}}';
-      modalHtml+='function setSaldoOp(op){salOp=op;var sa=document.getElementById("sa");var sq=document.getElementById("sq");if(sa){sa.style.background=op===1?"#dcfce7":"#f5f5f5";sa.style.borderColor=op===1?"#16a34a":"#ddd";sa.style.color=op===1?"#16a34a":"#888";}if(sq){sq.style.background=op===-1?"#fee2e2":"#f5f5f5";sq.style.borderColor=op===-1?"#ef4444":"#ddd";sq.style.color=op===-1?"#ef4444":"#888";}calcSaldo();}';
-      modalHtml+='function setMargenOp(op){marOp=op;var ma=document.getElementById("ma");var mq=document.getElementById("mq");if(ma){ma.style.background=op===1?"#f3e8ff":"#f5f5f5";ma.style.borderColor=op===1?"#9333ea":"#ddd";ma.style.color=op===1?"#9333ea":"#888";}if(mq){mq.style.background=op===-1?"#fee2e2":"#f5f5f5";mq.style.borderColor=op===-1?"#ef4444":"#ddd";mq.style.color=op===-1?"#ef4444":"#888";}calcMargen();}';
-      modalHtml+='function calcSaldo(){var amt=Number(document.getElementById("si").value)||0;var nuevo=salOp===1?salOrig+amt:salOrig-amt;if(nuevo<0)nuevo=0;document.getElementById("sr").textContent="$"+nuevo.toLocaleString("es-CO");return nuevo;}';
-      modalHtml+='function calcMargen(){var amt=Number(document.getElementById("mi").value)||0;var nuevo=marOp===1?marOrig+amt:marOrig-amt;if(nuevo<0)nuevo=0;if(nuevo>100)nuevo=100;document.getElementById("mr").textContent=nuevo+"%";return nuevo;}';
-      modalHtml+='function guardarEdicion(){var ns=calcSaldo();var nm=calcMargen();var salCambio=(ns!==salOrig);var motivo="";';
-      modalHtml+='if(salCambio){motivo=((document.getElementById("motivoInput")||{}).value||"").trim();if(!motivo){toast("Escribe el motivo del ajuste de saldo","bad");return;}}';
-      modalHtml+='showLoading("Guardando...");';
-      modalHtml+='api("users",{method:"PATCH",body:JSON.stringify({id:userId,role:rolSel,balance:ns,margin:nm,status:estSel,balance_reason:motivo})})';
-      modalHtml+='.then(function(){closeModal();toast("Usuario actualizado","ok");boot();})';
-      modalHtml+='.catch(function(e){toast(e.message,"bad");})';
-      modalHtml+='.finally(function(){hideLoading();});}';
-      modalHtml+='<'+'/script>';
-      
-      openModal(modalHtml);
+      const user=state.users.find(item=>item.id===id);
+      if(!isAdmin() || !user) return;
+      const own=id===state.user.id;
+      const currentMargin=Math.max(0,Math.min(100,Number(user.margin)||0));
+      userAdminForm(user,"Editar usuario",`
+        <label>Nombre<input name="name" required maxlength="120" value="${esc(user.name||"")}"></label>
+        ${own?"":`<label>Rol<select name="role">${["Cliente","Revendedor","Administrador"].map(role=>`<option ${role===(user.role||"Cliente")?"selected":""}>${role}</option>`).join("")}</select></label>`}
+        <label>Margen (%)<input name="margin" type="number" min="0" max="100" step="0.01" required value="${currentMargin}"></label>
+        <fieldset><legend>Ajuste de saldo</legend><p>Saldo actual ${money(user.balance)}</p>
+          <label>Tipo<select name="direction"><option value="1">Agregar saldo</option><option value="-1">Descontar saldo</option></select></label>
+          <label>Monto (COP)<input name="amount" type="number" min="0" step="1" inputmode="numeric"></label>
+          <label>Motivo del ajuste<input name="reason" maxlength="240"></label>
+        </fieldset>`,"Guardar cambios",async data=>{
+          const name=String(data.get("name")).trim();
+          if(!name) throw new Error("Escribe el nombre del usuario.");
+          const patch={name};
+          const margin=Number(data.get("margin"));
+          if(margin!==currentMargin) patch.margin=margin;
+          if(!own && data.get("role")!==user.role) patch.role=data.get("role");
+          const amount=Number(data.get("amount"));
+          if(amount){
+            patch.balance_delta=Number(data.get("direction"))*amount;
+            patch.balance_reason=String(data.get("reason")).trim();
+            if(!patch.balance_reason) throw new Error("Escribe el motivo del ajuste de saldo.");
+          }
+          await saveManagedUser(user,patch,"Usuario actualizado.");
+        });
     }
-    
-    async function saveEditUser(id){
-      try{
-        // Obtener valores calculados de las funciones JS
-        const newSaldo = calcSaldo ? calcSaldo() : 0;
-        const newMargen = calcMargen ? calcMargen() : 0;
-        
-        if(newSaldo < 0){
-          toast("El saldo no puede ser negativo","bad");
-          return;
-        }
-        if(newMargen < 0 || newMargen > 100){
-          toast("El margen debe estar entre 0% y 100%","bad");
-          return;
-        }
-        
-        showLoading("Guardando...");
-        await api("users",{method:"PATCH",body:JSON.stringify({
-          id,
-          role: currentRole,
-          balance: newSaldo,
-          margin: newMargen,
-          status: currentStatus
-        })});
-        closeModal(); toast("Usuario actualizado","ok"); await boot();
-      }catch(e){toast(e.message,"bad")}
-      finally{hideLoading()}
+    function openResetPass(id){
+      const user=state.users.find(item=>item.id===id);
+      if(!isAdmin() || !user || id===state.user.id) return;
+      userAdminForm(user,"Nueva contraseña",`<p>Comparte la clave con el usuario por un canal privado.</p>
+        <label>Nueva contraseña<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+        <label>Confirma la contraseña<input name="confirmation" type="password" autocomplete="new-password" minlength="8" required></label>`,
+        "Guardar contraseña",async data=>{
+          const password=data.get("password");
+          if(password!==data.get("confirmation")) throw new Error("Las contraseñas no coinciden.");
+          await saveManagedUser(user,{password},"Contraseña actualizada.");
+        });
     }
-    function openResetPass(id,name){
-      openModal(`
-        <div style="background:linear-gradient(135deg,#f59e0b,#d97706);border-radius:16px;padding:24px;text-align:center;margin:-20px -20px 20px;position:relative;overflow:hidden">
-          <div style="position:absolute;top:-30%;right:-20%;width:120px;height:120px;background:radial-gradient(circle,rgba(255,255,255,.15),transparent 70%);border-radius:50%"></div>
-          <div style="width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.2);margin:0 auto 12px;display:grid;place-items:center;backdrop-filter:blur(8px)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" width="24" height="24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          </div>
-          <h2 style="margin:0;color:#fff;font-size:18px;font-weight:900">RESTABLECER CONTRASENA</h2>
-          <p style="margin:4px 0 0;color:rgba(255,255,255,.7);font-size:12px">${name}</p>
-          <button onclick="closeModal()" style="position:absolute;top:14px;right:14px;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.15);color:#fff;font-size:14px;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(8px)" onmouseover="this.style.background='rgba(255,255,255,.3)'" onmouseout="this.style.background='rgba(255,255,255,.15)'">&times;</button>
-        </div>
-        <div style="padding:0 4px">
-          <div style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2);border-radius:10px;padding:12px;margin-bottom:16px;font-size:12px;color:#92400e;display:flex;align-items:center;gap:8px">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" width="16" height="16" style="flex-shrink:0"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-            Se enviara la nueva contrasena al correo del usuario.
-          </div>
-          <label style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:6px">Nueva contrasena</label>
-          <input id="newPass" type="text" placeholder="Escribe la nueva contrasena" style="width:100%;padding:14px;border:1.5px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);font-size:15px;font-weight:600;margin-bottom:16px">
-          <div style="display:flex;gap:10px">
-            <button onclick="closeModal()" style="flex:1;padding:14px;border:1.5px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);font-weight:800;font-size:13px;cursor:pointer">Cancelar</button>
-            <button onclick="resetPassword('${id}')" style="flex:1.3;padding:14px;border:0;border-radius:12px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;font-weight:800;font-size:13px;cursor:pointer;box-shadow:0 6px 20px rgba(245,158,11,.25)">Restablecer</button>
-          </div>
-        </div>`);
+    function changeUserAccess(id,status){
+      const user=state.users.find(item=>item.id===id);
+      if(!isAdmin() || !user || id===state.user.id) return;
+      const actions={Inactivo:["Desactivar cuenta","El usuario perderá el acceso. Sus ventas y recargas seguirán en el historial."],
+        Bloqueado:["Bloquear cuenta","El usuario perderá el acceso hasta que lo actives."],
+        Activo:["Activar cuenta","El usuario podrá volver a iniciar sesión."]};
+      const [label,description]=actions[status];
+      userAdminForm(user,label,`<p>${description}</p>`,label,()=>saveManagedUser(user,{status},"Estado actualizado."),status!=="Activo");
     }
-    async function resetPassword(id, pass){
-      try{
-        showLoading("Guardando nueva clave...");
-        await api("users",{method:"PATCH",body:JSON.stringify({id,password:pass})});
-        closeModal(); toast("Clave actualizada","ok");
-      }catch(e){toast(e.message,"bad")}
-      finally{hideLoading()}
-    }
-    
-    function deleteUser(id,name){
-      openModal(`
-        <div style="background:linear-gradient(135deg,#ef4444,#dc2626);border-radius:16px;padding:24px;text-align:center;margin:-20px -20px 20px;position:relative;overflow:hidden">
-          <div style="position:absolute;top:-30%;right:-20%;width:120px;height:120px;background:radial-gradient(circle,rgba(255,255,255,.15),transparent 70%);border-radius:50%"></div>
-          <div style="width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.2);margin:0 auto 12px;display:grid;place-items:center;backdrop-filter:blur(8px)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" width="24" height="24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-          </div>
-          <h2 style="margin:0;color:#fff;font-size:18px;font-weight:900">ELIMINAR USUARIO</h2>
-          <p style="margin:4px 0 0;color:rgba(255,255,255,.7);font-size:12px">${name}</p>
-          <button onclick="closeModal()" style="position:absolute;top:14px;right:14px;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.15);color:#fff;font-size:14px;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(8px)" onmouseover="this.style.background='rgba(255,255,255,.3)'" onmouseout="this.style.background='rgba(255,255,255,.15)'">&times;</button>
-        </div>
-        <div style="padding:0 4px;text-align:center">
-          <p style="font-size:14px;color:var(--text);margin:0 0 6px">Estas seguro que deseas eliminar a <b>${name}</b>?</p>
-          <p style="font-size:12px;color:var(--muted);margin:0 0 20px">Esta accion no se puede deshacer. Se eliminaran todos los datos del usuario.</p>
-          <div style="display:flex;gap:10px">
-            <button onclick="closeModal()" style="flex:1;padding:14px;border:1.5px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);font-weight:800;font-size:13px;cursor:pointer">Cancelar</button>
-            <button onclick="confirmDeleteUser('${id}')" style="flex:1.3;padding:14px;border:0;border-radius:12px;background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;font-weight:800;font-size:13px;cursor:pointer;box-shadow:0 6px 20px rgba(239,68,68,.25)">Eliminar</button>
-          </div>
-        </div>`);
-    }
-    async function confirmDeleteUser(id){
-      try{
-        showLoading("Eliminando usuario...");
+    function blockUser(id){changeUserAccess(id,"Bloqueado");}
+    function unblockUser(id){changeUserAccess(id,"Activo");}
+    function deleteUser(id){
+      const user=state.users.find(item=>item.id===id);
+      if(!isAdmin() || !user || id===state.user.id) return;
+      userAdminForm(user,"Eliminar cuenta",`<p>Esta acción es permanente. Si la cuenta tiene historial de operación, desactívala para conservarlo.</p>`,"Eliminar definitivamente",async()=>{
         await api("users",{method:"DELETE",body:JSON.stringify({id})});
-        closeModal(); toast("Usuario eliminado","ok"); await boot();
-      }catch(e){toast(e.message,"bad")}
-      finally{hideLoading()}
+        state.users=state.users.filter(item=>item.id!==id);
+        closeModal();renderApp();toast("Cuenta eliminada.","ok");
+      },true);
     }
-    function blockUser(id,name){
-      openModal(`
-        <div style="background:linear-gradient(135deg,#8b5cf6,#7c3aed);border-radius:16px;padding:24px;text-align:center;margin:-20px -20px 20px;position:relative;overflow:hidden">
-          <div style="position:absolute;top:-30%;right:-20%;width:120px;height:120px;background:radial-gradient(circle,rgba(255,255,255,.15),transparent 70%);border-radius:50%"></div>
-          <div style="width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.2);margin:0 auto 12px;display:grid;place-items:center;backdrop-filter:blur(8px)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" width="24" height="24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          </div>
-          <h2 style="margin:0;color:#fff;font-size:18px;font-weight:900">BLOQUEAR USUARIO</h2>
-          <p style="margin:4px 0 0;color:rgba(255,255,255,.7);font-size:12px">${name}</p>
-          <button onclick="closeModal()" style="position:absolute;top:14px;right:14px;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.15);color:#fff;font-size:14px;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(8px)" onmouseover="this.style.background='rgba(255,255,255,.3)'" onmouseout="this.style.background='rgba(255,255,255,.15)'">&times;</button>
-        </div>
-        <div style="padding:0 4px;text-align:center">
-          <p style="font-size:14px;color:var(--text);margin:0 0 6px">Estas seguro que deseas bloquear a <b>${name}</b>?</p>
-          <p style="font-size:12px;color:var(--muted);margin:0 0 16px">El usuario no podra iniciar sesion. Solo podra ver un mensaje indicandole que contacte al administrador.</p>
-          <div style="background:rgba(139,92,246,.08);border:1px solid rgba(139,92,246,.2);border-radius:10px;padding:12px;margin-bottom:16px;font-size:12px;color:#6d28d9;text-align:left">
-            <b>Mensaje que vera el usuario:</b><br>"Tu cuenta ha sido bloqueada. Por favor contacta al administrador para mas informacion."
-          </div>
-          <div style="display:flex;gap:10px">
-            <button onclick="closeModal()" style="flex:1;padding:14px;border:1.5px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);font-weight:800;font-size:13px;cursor:pointer">Cancelar</button>
-            <button onclick="confirmBlockUser('${id}')" style="flex:1.3;padding:14px;border:0;border-radius:12px;background:linear-gradient(135deg,#8b5cf6,#7c3aed);color:#fff;font-weight:800;font-size:13px;cursor:pointer;box-shadow:0 6px 20px rgba(139,92,246,.25)">Bloquear</button>
-          </div>
-        </div>`);
+    function userInviteUrl(user){
+      const url=new URL("/",location.origin);
+      url.searchParams.set("ref","client_"+user.id);
+      return url.href;
     }
-    async function confirmBlockUser(id){
-      try{
-        showLoading("Bloqueando usuario...");
-        await api("users",{method:"PATCH",body:JSON.stringify({id,status:"Bloqueado"})});
-        closeModal(); toast("Usuario bloqueado","ok"); await boot();
-      }catch(e){toast(e.message,"bad")}
-      finally{hideLoading()}
+    function openUserInvite(id){
+      const user=state.users.find(item=>item.id===id);
+      if(!user || !isAdmin()) return;
+      openModal(`<section class="distrito-user-form"><div class="dialog-head"><div><small class="muted">${esc(user.name||"Usuario")}</small><h2>Enlace de invitación</h2></div><button type="button" class="close" onclick="closeModal()" aria-label="Cerrar">×</button></div>
+        <p>El enlace abre el registro y vincula la cuenta nueva a este usuario.</p>
+        <label>URL<input id="managedInviteUrl" readonly value="${esc(userInviteUrl(user))}" onclick="this.select()"></label>
+        <div class="distrito-sale-actions"><button class="distrito-control" type="button">Volver</button><button class="distrito-control" type="button" onclick="copyText(document.getElementById('managedInviteUrl').value)">Copiar URL</button></div>
+      </section>`);
+      $("#modal .distrito-sale-actions button").onclick=()=>openUserModal(id);
     }
-    function unblockUser(id,name){
-      openModal(`
-        <div style="background:linear-gradient(135deg,#10b981,#059669);border-radius:16px;padding:24px;text-align:center;margin:-20px -20px 20px;position:relative;overflow:hidden">
-          <div style="position:absolute;top:-30%;right:-20%;width:120px;height:120px;background:radial-gradient(circle,rgba(255,255,255,.15),transparent 70%);border-radius:50%"></div>
-          <div style="width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.2);margin:0 auto 12px;display:grid;place-items:center;backdrop-filter:blur(8px)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" width="24" height="24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
-          </div>
-          <h2 style="margin:0;color:#fff;font-size:18px;font-weight:900">DESBLOQUEAR USUARIO</h2>
-          <p style="margin:4px 0 0;color:rgba(255,255,255,.7);font-size:12px">${name}</p>
-          <button onclick="closeModal()" style="position:absolute;top:14px;right:14px;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.15);color:#fff;font-size:14px;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(8px)" onmouseover="this.style.background='rgba(255,255,255,.3)'" onmouseout="this.style.background='rgba(255,255,255,.15)'">&times;</button>
-        </div>
-        <div style="padding:0 4px;text-align:center">
-          <p style="font-size:14px;color:var(--text);margin:0 0 16px">Deseas desbloquear a <b>${name}</b>?<br>Podra volver a iniciar sesion normalmente.</p>
-          <div style="display:flex;gap:10px">
-            <button onclick="closeModal()" style="flex:1;padding:14px;border:1.5px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);font-weight:800;font-size:13px;cursor:pointer">Cancelar</button>
-            <button onclick="confirmUnblockUser('${id}')" style="flex:1.3;padding:14px;border:0;border-radius:12px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-weight:800;font-size:13px;cursor:pointer;box-shadow:0 6px 20px rgba(16,185,129,.25)">Desbloquear</button>
-          </div>
-        </div>`);
-    }
-    async function confirmUnblockUser(id){
-      try{
-        showLoading("Desbloqueando...");
-        await api("users",{method:"PATCH",body:JSON.stringify({id,status:"Activo"})});
-        closeModal(); toast("Usuario desbloqueado","ok"); await boot();
-      }catch(e){toast(e.message,"bad")}
-      finally{hideLoading()}
-    }
+
     function openCreateUser(){
       openModal(`
         <div style="background:linear-gradient(135deg,#12a454,#0d8a45);border-radius:16px;padding:24px;text-align:center;margin:-20px -20px 20px;position:relative;overflow:hidden">
@@ -8091,9 +7898,9 @@
       const sessionUser=state.user?.id;
       topupChanges.add(id);
       try{
-        await api("topups",{method:"PATCH",body:JSON.stringify({id,status,notes})});
+        const result=await api("topups",{method:"PATCH",body:JSON.stringify({id,status,notes})});
         if(state.user?.id!==sessionUser) return;
-        state.topups=state.topups.map(t=>t.id===id?{...t,status,...(notes!==undefined?{notes}:{})}:t);
+        state.topups=state.topups.map(t=>t.id===id?{...t,status,...(notes!==undefined?{notes}:{}),...result?.[0]}:t);
         toast(status==="Aprobada"?`Recarga de ${money(topup.amount)} aprobada. Saldo acreditado.`:"Recarga rechazada.","ok");
         if(["payments","admin"].includes(state.view)) renderApp();
       }catch(e){ toast(e.message || "No se pudo actualizar la recarga.","bad"); }
@@ -9072,15 +8879,12 @@
     function openQrCode(uid){
       const u=uid?((state.users||[]).find(x=>x.id===uid)||state.user):state.user;
       const rs = referralStatsOf(u);
-      const baseUrl = window.location.origin;
-      
       // QR 1: Identificación (para admin encontrar usuario)
       const identData = JSON.stringify({type:"user",id:u.id,name:u.name,role:u.role});
       const identUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(identData)}&bgcolor=ffffff&color=111111&margin=10`;
       
       // QR 2: Registro/Referido (enlace único)
-      const refCode = u.id || u.email.split('@')[0];
-      const registerUrl = `${baseUrl}?ref=${refCode}`;
+      const registerUrl = userInviteUrl(u);
       const refUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(registerUrl)}&bgcolor=ffffff&color=111111&margin=10`;
       
       openModal(`
@@ -9283,7 +9087,16 @@
     }
     function closeModal(){$("#modal").classList.remove("show")}
     document.getElementById("modal").addEventListener("click",function(e){if(e.target===this)closeModal()});
-    function copyText(text){navigator.clipboard?.writeText(text).then(()=>toast("Copiado","ok")).catch(()=>toast("No se pudo copiar","bad"))}
+    async function copyText(text){
+      try{
+        await navigator.clipboard.writeText(text);
+        toast("Copiado","ok");
+      }catch{
+        const input=$("#managedInviteUrl");
+        if(input){input.focus();input.select();}
+        toast(input?"Seleccionamos el enlace. Cópialo desde el campo.":"No se pudo copiar.","bad");
+      }
+    }
     
     function openMovementFiltersModal(){
       const html = `
