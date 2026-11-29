@@ -10,6 +10,7 @@ import * as webpush from "jsr:@negrel/webpush@0.5.0";
 // No aceptamos orígenes arbitrarios: solo el listado exacto, los *.vercel.app
 // de ESTE proyecto (regex estricta) y localhost para desarrollo.
 const ALLOWED_ORIGINS = new Set([
+  "https://distri-stream.vercel.app",
   "http://localhost:3000",
   "http://localhost:5173",
   "http://127.0.0.1:3000",
@@ -124,6 +125,27 @@ function rateLimited(req: Request) {
 // Error generico de base de datos: registra el detalle en los logs de la
 // funcion y devuelve un mensaje generico al cliente (sin filtrar detalles
 // internos ni errores crudos de Postgres/Supabase).
+function adminOperationError(req: Request, failure: { code: string; message: string }) {
+  if (failure.code === "P0002") return error(req, failure.message, 404);
+  if (failure.code === "23514") return error(req, failure.message, 409);
+  if (failure.code === "22023") return error(req, failure.message, 400);
+  return dbError(req, "admin-operation", failure);
+}
+
+async function listAdminRows(supabase: any, table: string) {
+  const data: any[] = [];
+  const size = 500;
+  for (let start = 0; ; start += size) {
+    const page = await supabase.from(table).select("*")
+      .order("created_at", { ascending: false }).order("id")
+      .range(start, start + size - 1);
+    if (page.error) return { data: null, error: page.error };
+    const rows = page.data || [];
+    data.push(...rows);
+    if (rows.length < size) return { data, error: null };
+  }
+}
+
 function dbError(req: Request, context: string, err: unknown) {
   console.error("[db:" + context + "]", err && typeof err === "object" && "message" in err ? (err as any).message : String(err));
   return error(req, "No se pudo completar la operacion. Intenta de nuevo.", 400);
@@ -180,7 +202,7 @@ async function creditReferralCommission(
       .select("id, name, balance, status")
       .eq("id", referrerId)
       .maybeSingle();
-    if (!ref || ref.status === "Bloqueado" || ref.status === "Inactivo") return;
+    if (!ref || ["Bloqueado", "Inactivo", "Suspendido"].includes(ref.status)) return;
     const { count } = await supabase.from("profiles")
       .select("id", { count: "exact", head: true })
       .eq("referrer_id", referrerId);
@@ -403,7 +425,7 @@ Deno.serve(async (req) => {
     let referrer_id = body.referrer_id ? String(body.referrer_id) : null;
     if (referrer_id) {
       const { data: refOk } = await supabase.from("profiles").select("id, status").eq("id", referrer_id).maybeSingle();
-      if (!refOk || refOk.status === "Bloqueado" || refOk.status === "Inactivo") referrer_id = null;
+      if (!refOk || ["Bloqueado", "Inactivo", "Suspendido"].includes(refOk.status)) referrer_id = null;
     }
     // admin.createUser (con email_confirm) no envia email y no dispara el rate limit de SMTP
     const { data: created, error: createErr } = await supabase.auth.admin.createUser({
@@ -440,7 +462,7 @@ Deno.serve(async (req) => {
     const { data: profile } = await supabase.from("profiles").select("status").eq("email", email).maybeSingle();
     if (!profile) return json(req, { blocked: false }, 200);
     return json(req, {
-      blocked: profile.status === "Bloqueado" || profile.status === "Inactivo",
+      blocked: ["Bloqueado", "Inactivo", "Suspendido"].includes(profile.status),
       status: profile.status,
     }, 200);
   }
@@ -489,7 +511,7 @@ Deno.serve(async (req) => {
     if (String(newPassword).length < 8) return error(req, "La nueva contrasena debe tener al menos 8 caracteres");
     const { data: me } = await supabase.from("profiles").select("email, status").eq("id", authUser.id).maybeSingle();
     if (!me) return error(req, "Sesion invalida");
-    if (me.status === "Bloqueado" || me.status === "Inactivo") return error(req, "Tu cuenta ha sido bloqueada", 403);
+    if (["Bloqueado", "Inactivo", "Suspendido"].includes(me.status)) return error(req, "Tu cuenta ha sido bloqueada", 403);
     // Verificar la contraseña actual antes de permitir el cambio (en authSupabase
     // para no contaminar la sesion del cliente de datos con el JWT del usuario)
     const { error: verErr } = await authSupabase.auth.signInWithPassword({ email: me.email, password: String(currentPassword) });
@@ -535,7 +557,7 @@ Deno.serve(async (req) => {
     }
 
     // Verificar si la cuenta esta bloqueada/inactiva ANTES de validar la contrasena
-    if (existingUser.status === "Bloqueado" || existingUser.status === "Inactivo") {
+    if (["Bloqueado", "Inactivo", "Suspendido"].includes(existingUser.status)) {
       return json(req, { error: "Tu cuenta ha sido bloqueada por un administrador.", blocked: true, status: existingUser.status }, 403);
     }
 
@@ -558,7 +580,7 @@ Deno.serve(async (req) => {
     const accessToken = sessionData?.session?.access_token;
     const { data: profile, error: profileErr } = await supabase.from("profiles").select("*").eq("id", authId).maybeSingle();
     if (profileErr || !profile) return error(req, "No se encontro el perfil del usuario");
-    if (profile.status === "Bloqueado" || profile.status === "Inactivo") {
+    if (["Bloqueado", "Inactivo", "Suspendido"].includes(profile.status)) {
       return json(req, { error: "Tu cuenta ha sido bloqueada por un administrador.", blocked: true, status: profile.status }, 403);
     }
     // Sesion en cookie httpOnly (ademas de devolver el token para compatibilidad)
@@ -580,20 +602,20 @@ Deno.serve(async (req) => {
     if (!authUser) return error(req, "No autorizado", 401);
     const { data: profile } = await supabase.from("profiles").select("*").eq("id", authUser.id).maybeSingle();
     if (!profile) return error(req, "Sesion invalida");
-    if (profile.status === "Bloqueado" || profile.status === "Inactivo") return json(req, { error: "Tu cuenta ha sido bloqueada por un administrador.", blocked: true, status: profile.status }, 403);
+    if (["Bloqueado", "Inactivo", "Suspendido"].includes(profile.status)) return json(req, { error: "Tu cuenta ha sido bloqueada por un administrador.", blocked: true, status: profile.status }, 403);
     const isAdmin = profile.role === "Administrador";
     // SEGURIDAD: los no-admins solo ven sus propios pedidos/reportes/recargas.
     // Antes /bootstrap devolvia TODAS las filas (incluidas las credenciales
     // delivered_data de otros clientes) a cualquier usuario logueado, porque
     // la service_role key salta las politicas RLS.
     const scopedOrders = isAdmin
-      ? supabase.from("orders").select("*").order("created_at", { ascending: false }).limit(1000)
+      ? listAdminRows(supabase, "orders")
       : supabase.from("orders").select("*").eq("user_id", authUser.id).order("created_at", { ascending: false }).limit(1000);
     const scopedReports = isAdmin
       ? supabase.from("reports").select("*").order("created_at", { ascending: false }).limit(500)
       : supabase.from("reports").select("*").eq("user_id", authUser.id).order("created_at", { ascending: false }).limit(500);
     const scopedTopups = isAdmin
-      ? supabase.from("topups").select("*").order("created_at", { ascending: false }).limit(500)
+      ? listAdminRows(supabase, "topups")
       : supabase.from("topups").select("*").eq("user_id", authUser.id).order("created_at", { ascending: false }).limit(500);
     const scopedAdjustments = isAdmin
       ? supabase.from("balance_adjustments").select("*").order("created_at", { ascending: false }).limit(500)
@@ -605,11 +627,14 @@ Deno.serve(async (req) => {
       scopedTopups,
       supabase.from("ads").select("*").order("created_at", { ascending: true }).limit(500),
       supabase.from("settings").select("*").limit(100),
-      isAdmin ? supabase.from("profiles").select("*").limit(1000) : Promise.resolve({ data: [], error: null }),
+      isAdmin ? listAdminRows(supabase, "profiles") : Promise.resolve({ data: [], error: null }),
       isAdmin ? supabase.from("inventory").select("*").limit(1000) : Promise.resolve({ data: [], error: null }),
       scopedAdjustments,
       referralStatsQuery(supabase, authUser.id),
     ]);
+    if (oRes.error || tRes.error || uRes.error) {
+      return dbError(req, "bootstrap-admin-data", oRes.error || tRes.error || uRes.error);
+    }
     const settingsMap = {};
     for (const row of (sRes.data || [])) settingsMap[row.key] = row.value;
 
@@ -653,16 +678,6 @@ Deno.serve(async (req) => {
         }));
       }
     }
-    // REALTIME (reportes en vivo): el navegador se suscribe directo a
-    // Supabase Realtime con la anon key. Realtime respeta RLS, y la migración
-    // 20260912000000_reports_realtime.sql crea la política reports_select_own_or_admin:
-    // cada usuario solo recibe eventos de SUS reportes, los admin de todos.
-    // La anon key es pública por diseño; el endurecimiento RLS es lo que protege.
-    // sessionToken: el MISMO JWT con el que llegó la request (ya validado por
-    // supabase.auth.getUser arriba), en memoria para reconexión del socket.
-    // NUNCA se persiste; el login normal sigue viajando solo en cookie httpOnly.
-    const realtimeUrl = Deno.env.get("SUPABASE_URL");
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
     return json(req, {
       user: profile,
       products: pRes.data || [],
@@ -677,8 +692,6 @@ Deno.serve(async (req) => {
       network,
       settings: settingsMap,
       notifications: [],
-      realtime: { url: realtimeUrl || null, anonKey: anonKey || null, table: "reports" },
-      sessionToken: token || null,
     }, 200);
   }
 
@@ -750,7 +763,7 @@ Deno.serve(async (req) => {
     let body: any; try { body = await req.json(); } catch { return error(req, "JSON invalido"); }
     const { data: profile, error: profileErr } = await supabase.from("profiles").select("*").eq("id", authUser.id).maybeSingle();
     if (profileErr || !profile) return error(req, "Sesion invalida");
-    if (profile.status === "Bloqueado" || profile.status === "Inactivo") return error(req, "Tu cuenta ha sido bloqueada por un administrador.", 403);
+    if (["Bloqueado", "Inactivo", "Suspendido"].includes(profile.status)) return error(req, "Tu cuenta ha sido bloqueada por un administrador.", 403);
     const productId = body.product_id;
     const quantity = Math.max(1, Math.min(10, Number(body.quantity || 1)));
     const { data: product } = await supabase.from("products").select("*").eq("id", productId).maybeSingle();
@@ -938,7 +951,7 @@ Deno.serve(async (req) => {
     if (!authUser) return error(req, "No autorizado", 401);
     const { data: profile, error: profErr } = await supabase.from("profiles").select("role, status, id, name, email").eq("id", authUser.id).maybeSingle();
     if (profErr || !profile) return error(req, "Sesion invalida");
-    if (profile.status === "Bloqueado" || profile.status === "Inactivo") return error(req, "Tu cuenta ha sido bloqueada por un administrador.", 403);
+    if (["Bloqueado", "Inactivo", "Suspendido"].includes(profile.status)) return error(req, "Tu cuenta ha sido bloqueada por un administrador.", 403);
     const table = path.split("/")[0];
     const resourceId = path.split("/")[1] || null;
     const isAdmin = profile.role === "Administrador";
@@ -950,7 +963,10 @@ Deno.serve(async (req) => {
         }
         return json(req, [], 200);
       }
-      const { data: rows } = await supabase.from(table).select("*").limit(1000);
+      const { data: rows, error: listError } = table === "topups"
+        ? await listAdminRows(supabase, "topups")
+        : await supabase.from(table === "users" ? "profiles" : table).select("*").limit(1000);
+      if (listError) return dbError(req, "list-" + table, listError);
       return json(req, rows || [], 200);
     }
     let body: any = {};
@@ -1000,6 +1016,20 @@ Deno.serve(async (req) => {
       // Motivo del ajuste de saldo (si lo hay): se registra aparte, no es columna de profiles
       const balanceReason = String(body.balance_reason || "").trim();
       delete patch.balance_reason;
+      const delta = patch.balance_delta;
+      delete patch.balance_delta;
+      if (delta !== undefined) {
+        if (Object.keys(patch).some(key => !["name", "role", "margin"].includes(key))
+            || !Number.isSafeInteger(delta) || delta === 0 || !balanceReason) {
+          return error(req, "Indica un monto válido y el motivo del ajuste", 400);
+        }
+        const { data: account, error: adjustmentError } = await supabase.rpc("distrito_adjust_user_balance", {
+          p_id: id, p_delta: delta, p_reason: balanceReason, p_actor: authUser.id,
+          p_name: patch.name ?? null, p_role: patch.role ?? null, p_margin: patch.margin ?? null,
+        });
+        if (adjustmentError) return adminOperationError(req, adjustmentError);
+        return json(req, [account], 200);
+      }
       const hasPassword = patch.password !== undefined && patch.password !== null && patch.password !== "";
       const newPassword = patch.password;
       delete patch.password;
@@ -1008,6 +1038,7 @@ Deno.serve(async (req) => {
         const { error: pwdErr } = await supabase.auth.admin.updateUserById(id, { password: newPassword });
         if (pwdErr) return dbError(req, "update-password", pwdErr);
         await audit(supabase, authUser.id, "user_password_reset", "profiles", id, {});
+        if (!Object.keys(patch).length) return json(req, { ok: true }, 200);
       }
       // Ajuste de saldo: registrar movimiento + avisar al usuario (solo si realmente cambió)
       if (patch.balance !== undefined && patch.balance !== null) {
@@ -1041,7 +1072,7 @@ Deno.serve(async (req) => {
           }));
         }
       }
-      const { data, error: updErr } = await supabase.from("profiles").update(patch).eq("id", id);
+      const { data, error: updErr } = await supabase.from("profiles").update(patch).eq("id", id).select("*");
       if (updErr) return dbError(req, "update", updErr);
       await audit(supabase, authUser.id, "user_update", "profiles", id, patch);
       return json(req, data || [], 200);
@@ -1052,9 +1083,10 @@ Deno.serve(async (req) => {
       const id = resourceId || body.id;
       if (!id) return error(req, "id requerido");
       if (id === authUser.id) return error(req, "No puedes eliminar tu propia cuenta", 403);
-      await audit(supabase, authUser.id, "user_delete", "profiles", id);
-      const { error: delErr } = await supabase.from("profiles").delete().eq("id", id);
-      if (delErr) return dbError(req, "delete", delErr);
+      const { error: delErr } = await supabase.rpc("distrito_delete_unused_account", {
+        p_id: id, p_actor: authUser.id,
+      });
+      if (delErr) return adminOperationError(req, delErr);
       return json(req, { ok: true }, 200);
     }
     // ads increment_copies
@@ -1250,37 +1282,23 @@ Deno.serve(async (req) => {
       if (!isAdmin) return error(req, "Solo administradores pueden aprobar recargas", 403);
       const id = resourceId || body.id;
       if (!id) return error(req, "id requerido");
-      const patch = { ...body };
-      delete patch.id;
-      const { data: row } = await supabase.from("topups").select("*").eq("id", id).maybeSingle();
-      if (!row) return error(req, "Recarga no encontrada", 404);
-      await audit(supabase, authUser.id, "topup_update", "topups", id, { status: patch.status, amount: row.amount, user_id: row.user_id });
-      const statusChanged = patch.status && patch.status !== row.status;
-      if (patch.status === "Aprobada") {
-        const { data: owner } = await supabase.from("profiles").select("balance, role").eq("id", row.user_id).maybeSingle();
-        const newBal = Number(owner?.balance ?? 0) + Number(row.amount || 0);
-        const { error: balErr } = await supabase.from("profiles").update({ balance: newBal }).eq("id", row.user_id);
-        if (balErr) return dbError(req, "balance", balErr);
-        // Avisar al dueño: su recarga fue aprobada y el saldo ya está disponible
-        if (statusChanged) {
-          firePush(pushToUsers(supabase, [row.user_id], {
-            title: "✅ Recarga aprobada",
-            body: `¡Tu recarga de $${Number(row.amount || 0).toLocaleString("es-CO")} fue aprobada! Ya está disponible en tu saldo.`,
-            tag: "topup-approved",
-            view: owner?.role === "Administrador" ? "payments" : "",
-          }));
-        }
-      } else if (patch.status === "Rechazada" && statusChanged) {
-        firePush(pushToUsers(supabase, [row.user_id], {
-          title: "❌ Recarga rechazada",
-          body: `Tu recarga de $${Number(row.amount || 0).toLocaleString("es-CO")} fue rechazada. Si crees que es un error, contacta al administrador.`,
-          tag: "topup-rejected",
-          view: "",
+      const { data, error: reviewError } = await supabase.rpc("distrito_review_topup", {
+        p_id: id, p_status: body.status ?? null, p_notes: body.notes ?? null, p_actor: authUser.id,
+      });
+      if (reviewError) return adminOperationError(req, reviewError);
+      const topup = data.topup;
+      if (data.changed) {
+        const approved = topup.status === "Aprobada";
+        firePush(pushToUsers(supabase, [topup.user_id], {
+          title: approved ? "Recarga aprobada" : "Recarga rechazada",
+          body: approved
+            ? `Tu recarga de $${Number(topup.amount).toLocaleString("es-CO")} fue acreditada.`
+            : "Si crees que es un error, contacta al administrador.",
+          tag: approved ? "topup-approved" : "topup-rejected",
+          view: "payments",
         }));
       }
-      const { data, error: updErr } = await supabase.from("topups").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id);
-      if (updErr) return dbError(req, "update", updErr);
-      return json(req, data || [], 200);
+      return json(req, [topup], 200);
     }
     // topups DELETE
     if (table === "topups" && method === "DELETE") {
@@ -1300,35 +1318,29 @@ Deno.serve(async (req) => {
       if (!row) return error(req, "Venta no encontrada", 404);
       const patch: any = { ...body };
       delete patch.id;
-      const statusChanged = patch.status && patch.status !== row.status;
-      // Reembolso: al pasar a Cancelado/Reembolsado se devuelve el saldo al comprador
-      // (solo una vez: si la venta ya estaba en ese estado, no se duplica el reembolso)
-      const wasClosed = ["Cancelado", "Reembolsado"].includes(row.status);
-      const nowClosed = ["Cancelado", "Reembolsado"].includes(patch.status);
-      const amount = Number(row.amount ?? row.total ?? 0);
-      if (statusChanged && nowClosed && !wasClosed && amount > 0 && row.user_id) {
-        const { data: owner } = await supabase.from("profiles").select("balance").eq("id", row.user_id).maybeSingle();
-        const newBal = Number(owner?.balance ?? 0) + amount;
-        const { error: balErr } = await supabase.from("profiles").update({ balance: newBal }).eq("id", row.user_id);
-        if (balErr) return dbError(req, "refund-balance", balErr);
-        // Avisar al comprador: le devolvimos el dinero de la venta
-        firePush(pushToUsers(supabase, [row.user_id], {
-          title: "💸 Saldo devuelto",
-          body: `La venta ${row.code || ""} (${row.product_name || ""}) fue ${patch.status === "Reembolsado" ? "reembolsada" : "cancelada"} por el administrador. Te devolvimos $${amount.toLocaleString("es-CO")} a tu saldo.`,
-          tag: "order-refund",
-          view: "history",
+      if (["Cancelado", "Reembolsado"].includes(patch.status)) {
+        if (Object.keys(patch).length !== 1) return error(req, "Envía el reembolso como una operación independiente", 400);
+        const { data, error: refundError } = await supabase.rpc("distrito_refund_sale", {
+          p_id: id, p_status: patch.status, p_actor: authUser.id,
+        });
+        if (refundError) return adminOperationError(req, refundError);
+        if (data.refund > 0) firePush(pushToUsers(supabase, [data.order.user_id], {
+          title: "Saldo devuelto",
+          body: `Te devolvimos $${Number(data.refund).toLocaleString("es-CO")} por la venta ${data.order.code || ""}.`,
+          tag: "order-refund", view: "history",
         }));
+        return json(req, [data.order], 200);
       }
       // Reentrega: si el admin cambia los datos entregados, la venta vuelve a Entregado
       if (patch.delivered_data !== undefined && patch.status === undefined) patch.status = "Entregado";
-      const { data, error: updErr } = await supabase.from("orders").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id);
+      const { data, error: updErr } = await supabase.from("orders").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id).not("status", "in", "(Cancelado,Reembolsado)").select("*");
       if (updErr) return dbError(req, "update", updErr);
+      if (!data?.length) return error(req, "La venta ya fue cerrada", 409);
       await audit(supabase, authUser.id, "order_update", "orders", id, {
         ...(patch.status ? { status: patch.status } : {}),
         ...(patch.delivered_data !== undefined ? { redelivered: true } : {}),
-        ...(statusChanged && nowClosed && !wasClosed ? { refund: amount } : {}),
         user_id: row.user_id,
-        amount,
+        amount: Number(row.amount ?? row.total ?? 0),
       });
       return json(req, data || [], 200);
     }

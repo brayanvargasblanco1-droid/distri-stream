@@ -2226,3 +2226,45 @@ body.dark .distrito-directory .distrito-directory-new { color:#101826; backgroun
   .user-dropdown.distrito-account-menu { position:absolute !important; top:calc(100% + 6px) !important; bottom:auto !important; left:auto !important; right:0 !important; width:min(244px,calc(100vw - 28px)) !important; overflow:auto; }
 }
 .distrito-auth .login-panel, .distrito-auth form .primary { animation:none !important; }
+
+/* Administrator operation views */
+.distrito-admin-intro:has(.distrito-admin-total) { display:flex; align-items:center; justify-content:space-between; gap:14px; background:var(--panel); }
+.distrito-admin-total { display:grid; justify-items:start; gap:4px; padding:12px 16px; border:1px solid var(--line); border-radius:12px; color:var(--text); background:var(--soft); font:inherit; text-align:left; cursor:pointer; }
+.distrito-admin-total strong { font-size:clamp(23px,4vw,36px); }
+.distrito-admin-total small, .distrito-sales-row small { color:var(--muted); }
+.distrito-manage-email { color:var(--muted); overflow-wrap:anywhere; }
+.distrito-user-manage .dialog-head h2, .distrito-user-form .dialog-head h2 { overflow-wrap:anywhere; }
+.distrito-manage-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:14px 0; }
+.distrito-manage-summary div { min-width:0; padding:8px; background:var(--soft); border-radius:8px; }
+.distrito-manage-summary dt { font-size:12px; color:var(--muted); }
+.distrito-manage-summary dd { margin:0; font-weight:700; overflow-wrap:anywhere; }
+.distrito-manage-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.distrito-manage-actions .danger, .distrito-user-form .danger { color:var(--bad); }
+.distrito-user-form { display:grid; gap:12px; }
+.distrito-user-form p { margin:0; line-height:1.5; }
+.distrito-user-form label { display:grid; gap:4px; color:var(--muted); font-size:13px; font-weight:700; min-width:0; }
+.distrito-user-form label :is(input,select) { width:100%; min-height:44px; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--soft); color:var(--text); font:inherit; font-size:16px; }
+.distrito-user-form fieldset { display:grid; gap:8px; min-width:0; padding:12px; margin:0; border:1px solid var(--line); border-radius:10px; }
+.distrito-user-form fieldset legend { font-weight:700; }
+.distrito-sales-filter-panel { padding:14px; border-bottom:1px solid var(--line); }
+.distrito-user-sales-filter { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+.distrito-sales-row { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,.8fr) minmax(0,.85fr) auto; align-items:center; gap:12px; padding:14px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+.distrito-sales-row small { display:block; margin-top:3px; }
+body:has(#modal.show) { overflow:hidden; }
+#modal .dialog { width:min(580px,100%); max-height:calc(100dvh - 26px); overflow-x:hidden; overscroll-behavior:contain; }
+@media (max-width:768px) {
+  html, body { overflow-x:clip; }
+  .app, .app .main, #appView { min-width:0; max-width:100%; }
+  .app .main { overflow:visible; touch-action:pan-y; }
+  .app .distrito-admin-header { position:sticky; top:0; }
+  #appView .card { min-width:0; }
+  #appView .activity-cards { min-width:0; overflow-wrap:anywhere; }
+  #appView :is(.table-wrap,.activity-table-wrap) { overscroll-behavior-inline:contain; }
+  .distrito-sales-row { grid-template-columns:minmax(0,1fr) auto; gap:7px; }
+  .distrito-sales-row .distrito-sale-value { text-align:right; }
+  .distrito-sales-row .distrito-control { justify-self:end; }
+}
+@media (max-width:480px) {
+  .distrito-admin-intro:has(.distrito-admin-total) { display:grid; grid-template-columns:minmax(0,1fr); }
+  .distrito-admin-total { width:100%; }
+}
