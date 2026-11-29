@@ -1988,3 +1988,49 @@ body.dark .invite-cta{ color: #fbbf24; }
 .home-empty-card b{ font-size: 14px; color: var(--text); }
 .home-empty-card span{ font-size: 12px; color: var(--muted); max-width: 340px; line-height: 1.5; }
 .home-empty-card .primary{ margin-top: 12px; }
+
+/* Acceso y catálogo */
+.login-panel .distrito-login-heading { margin-block: 1rem 1.35rem; }
+.login-panel .distrito-login-heading h1 {
+  margin: 0 0 .45rem;
+  font-size: clamp(1.75rem, 4.5vw, 2.5rem);
+  letter-spacing: -.055em;
+}
+.distrito-login-heading p { text-align: center; color: var(--muted); line-height: 1.5; }
+.distrito-password-visibility { display: inline-flex; align-items: center; gap: .45rem; min-height: 38px; color: var(--text); font-size: .82rem; }
+.distrito-link-button { border: 0; background: none; color: var(--blue); min-height: 44px; font-weight: 750; cursor: pointer; }
+.distrito-link-button:hover { text-decoration: underline; }
+
+.distrito-catalog-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  padding: clamp(1rem, 4vw, 1.75rem);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: linear-gradient(125deg,color-mix(in srgb,var(--blue) 12%,var(--panel)),var(--panel) 72%);
+}
+.distrito-catalog-head h2 { margin: 0; font-size: clamp(1.45rem, 4vw, 2rem); letter-spacing: -.045em; }
+.distrito-catalog-head p { margin: .35rem 0 0; color: var(--muted); }
+.distrito-catalog-search { display: grid; gap: .35rem; max-width: 34rem; margin-top: 1rem; font-size: .85rem; font-weight: 700; }
+.distrito-catalog-search input {
+  width: 100%; min-height: 44px; padding-inline: .8rem; border-radius: .75rem;
+  border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit;
+}
+.distrito-catalog-search input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.distrito-catalog-results { color: var(--muted); font-size: .82rem; }
+.distrito-catalog-results:empty { display: none; }
+.distrito-catalog .store-grid { margin-top: 1rem; }
+.distrito-catalog .product { min-width: 0; border-radius: 1rem; }
+.distrito-catalog .product[hidden] { display: none !important; }
+.distrito-catalog .product .primary { min-height: 44px; }
+.distrito-catalog .product h3 { overflow-wrap: anywhere; }
+
+@media (prefers-reduced-motion: reduce) {
+  .login-panel, .login-panel *, .login-visual *, .distrito-catalog .product {
+    animation: none !important;
+    transition: none !important;
+  }
+}

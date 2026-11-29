@@ -2155,7 +2155,7 @@
 
   </style>
   <!-- Visual transformation overlay 2026 (carga al final para sobrescribir) -->
-  <link rel="stylesheet" href="distrito-2026.css?v=5">
+  <link rel="stylesheet" href="distrito-2026.css?v=6">
   <style>
     /* Banner PWA: encima de la barra móvil (nav fija z 9999). Regla global al
        final del <head> para ganar la cascada siempre. */
@@ -2820,13 +2820,19 @@
           <!-- LOGIN FORM -->
           <div id="loginForm" style="display:${isRegister?'none':'block'}">
             <div class="login-brand"><img class="brand-logo" src="${ASSETS}${angelImg}" alt="Distrito" onerror="this.onerror=null;this.src='${ASSETS}distrito-login-hero.png';this.onerror=function(){this.style.display='none';}"><div class="brand-title">DISTRITO<em>Streaming</em></div></div>
-            <h1 style="animation:fadeIn .5s ease .1s both">Bienvenido <span>de nuevo</span></h1>
+            <div class="distrito-login-heading">
+              <h1>Entra a tu panel</h1>
+              <p>Consulta tu saldo, compra servicios y sigue tus pedidos.</p>
+            </div>
             
-            <label class="field" style="animation:fadeIn .5s ease .3s both">${icons.mail}<input id="email" placeholder="Usuario o Email" autocomplete="username" value="${localStorage.dsRememberEmail || ""}"></label>
-            <label class="field" style="animation:fadeIn .5s ease .4s both">${icons.lock}<input id="password" placeholder="Contraseña" type="password" autocomplete="current-password"></label>
-            <div class="login-options" style="animation:fadeIn .5s ease .5s both"><label class="check"><input type="checkbox" id="rememberMe" ${localStorage.dsRememberEmail?"checked":""}> Recordarme</label><a href="#" onclick="forgotPassword();return false" style="color:var(--blue);font-weight:600">Olvidaste tu contraseña?</a></div>
-            <button class="primary" id="loginBtn" onclick="login()" style="animation:fadeIn .5s ease .6s both,btnPulse 3s ease-in-out .6s infinite"><span class="btn-text">Ingresar al portal</span></button>
-            <div class="register-link">¿No tienes cuenta? <a onclick="showRegister()">Regístrate aquí</a></div>
+            <form onsubmit="event.preventDefault();login()">
+            <label class="field" style="animation:fadeIn .5s ease .3s both">${icons.mail}<input required id="email" aria-label="Usuario o correo" placeholder="Usuario o correo" autocomplete="username" value="${esc(localStorage.dsRememberEmail)}"></label>
+            <label class="field" style="animation:fadeIn .5s ease .4s both">${icons.lock}<input required id="password" aria-label="Contraseña" placeholder="Contraseña" type="password" autocomplete="current-password"></label>
+            <label class="distrito-password-visibility"><input type="checkbox" onchange="document.getElementById('password').type=this.checked?'text':'password'"> Mostrar contraseña</label>
+            <div class="login-options" style="animation:fadeIn .5s ease .5s both"><label class="check"><input type="checkbox" id="rememberMe" ${localStorage.dsRememberEmail?"checked":""}> Recordarme</label><a href="#" onclick="forgotPassword();return false" style="color:var(--blue);font-weight:600">¿Olvidaste tu contraseña?</a></div>
+            <button class="primary" id="loginBtn" type="submit" style="animation:fadeIn .35s ease both"><span class="btn-text">Iniciar sesión</span></button>
+            </form>
+            <div class="register-link">¿No tienes cuenta? <button type="button" class="distrito-link-button" onclick="showRegister()">Crear cuenta</button></div>
             <div class="download-section">
               <div class="download-divider"><span>o instala la app</span></div>
               <div class="download-buttons">
@@ -3156,7 +3162,7 @@
         normalizeViewForRole();
         // Marca de versión: al desplegar una versión nueva se avisa con un toast
         // (evita el "no veo ningún cambio" por caché del navegador/PWA).
-        const APP_VERSION = "2026.09.12-status-union";
+        const APP_VERSION = "2026.11.28-acceso-y-tienda";
         const prevVer = localStorage.getItem("dsVersion");
         if(prevVer && prevVer !== APP_VERSION){
           setTimeout(()=>toast("✨ Actualizado: navegación mínima (4 botones + Más)","ok"), 1200);
@@ -3556,7 +3562,7 @@
         <div class="home-greeting">
           <div class="greeting-text">
             <span class="greeting-hi">${greeting}</span>
-            <h1 class="greeting-name">${firstName} <span class="greeting-emoji">👋</span></h1>
+            <h1 class="greeting-name">${esc(firstName)} <span class="greeting-emoji">👋</span></h1>
             <span class="greeting-tagline">${resellerTagline}</span>
           </div>
           <div class="greeting-date">
@@ -4546,8 +4552,8 @@
                   <td style="padding:12px 16px"><span style="font-weight:700;color:${stock>0?'var(--ok)':'var(--bad)'}">${stock}</span></td>
                   <td style="padding:12px 16px"><span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:700;color:${statusColor};background:${statusBg}">${p.status||"Activo"}</span></td>
                   <td style="padding:12px 16px;text-align:center"><div style="display:flex;gap:4px;justify-content:center">
-                    <button onclick="openEditProductModal('${p.id}')" style="padding:5px 10px;border:0;border-radius:6px;background:rgba(8,119,255,.1);color:var(--blue);font-size:11px;font-weight:700;cursor:pointer">Editar</button>
-                    <button onclick="deleteProduct('${p.id}')" style="padding:5px 10px;border:0;border-radius:6px;background:rgba(239,68,68,.1);color:var(--bad);font-size:11px;font-weight:700;cursor:pointer">Eliminar</button>
+                    <button data-product-id="${esc(p.id)}" onclick="openEditProductModal(this.dataset.productId)" style="padding:5px 10px;border:0;border-radius:6px;background:rgba(8,119,255,.1);color:var(--blue);font-size:11px;font-weight:700;cursor:pointer">Editar</button>
+                    <button data-product-id="${esc(p.id)}" onclick="deleteProduct(this.dataset.productId)" style="padding:5px 10px;border:0;border-radius:6px;background:rgba(239,68,68,.1);color:var(--bad);font-size:11px;font-weight:700;cursor:pointer">Eliminar</button>
                   </div></td>
                 </tr>`;
               }).join(""):`<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--muted)"><div style="font-size:14px;font-weight:600;margin-bottom:4px">Sin productos</div><div style="font-size:12px">Crea tu primer producto para empezar a vender</div></td></tr>`}
@@ -5083,7 +5089,16 @@
 
       if(!isAdmin()){
         // Operador: solo ve productos para comprar
-        return `<div class="store-section"><div class="store-header"><div><h2>Productos disponibles</h2><p>Solo ves productos con stock para comprar</p></div><span class="store-count">${available.length} disponibles</span></div></div><section class="store-grid">${available.map(productCard).join("")||stateEmpty("🛍️", "No hay productos disponibles ahora", "Cuando el proveedor publique productos con stock los verás aquí.")}</section>`;
+        return `<section class="distrito-catalog">
+          <header class="distrito-catalog-head">
+            <div><h2>Tienda de streaming</h2><p>Consulta el tipo de acceso y el precio antes de comprar.</p></div>
+            <span class="store-count">${available.length} disponibles</span>
+          </header>
+          ${available.length ? `<label class="distrito-catalog-search">Buscar servicio
+            <input type="search" placeholder="Netflix, Spotify, Disney+…" oninput="filterStoreProducts(this)">
+          </label><p id="distrito-catalog-results" class="distrito-catalog-results" role="status"></p>` : ""}
+          <div class="store-grid">${available.map(productCard).join("")||stateEmpty("🛍️", "No hay productos disponibles ahora", "Cuando el proveedor publique productos con stock los verás aquí.")}</div>
+        </section>`;
       }
 
       // Admin: tabs Productos + Cuentas
@@ -5098,9 +5113,23 @@
         if(unavailable.length) content+=`<div class="store-section" style="margin-top:24px"><div class="store-header"><h2>Agotados o pausados</h2></div><section class="store-grid">${unavailable.map(productCard).join("")}</section></div>`;
       } else {
         content=`<div class="card section"><div style="display:flex;align-items:center;gap:12px;margin-bottom:12px"><div style="width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#4105ab,#6b21a8);display:grid;place-items:center;flex-shrink:0"><span style="color:#fff;font-weight:1000;font-size:14px">STG</span></div><div><h2 style="margin:0">Importar desde STGLIAK</h2><p class="muted" style="margin:2px 0 0">Copia la tabla de STGLIAK y pegala aqui</p></div></div><div class="form"><label>Producto destino<select id="importProduct">${products.map(p=>`<option value="${p.id}">${p.name}</option>`).join("")}</select></label><label>Datos de STGLIAK (pega la tabla)</label><textarea id="importData" rows="6" placeholder="Pega aqui el contenido..." style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:12px;font-family:monospace;background:var(--panel);color:var(--text);resize:vertical"></textarea><div style="display:flex;gap:8px"><button class="primary" onclick="importFromSTGLIAK()" style="flex:1">Importar</button><button class="ghost" onclick="previewImport()" style="flex:1">Vista previa</button></div></div><div id="importPreview" style="display:none;margin-top:12px"></div></div>`;
-        content+=`<div class="card section"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px"><div><h2>Cuentas en inventario</h2><p class="muted">Gestiona las cuentas disponibles para entregar.</p></div></div><div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap"><button class="ghost" onclick="filterInventory('all')" style="font-size:12px">Todas (${inv.length})</button><button class="ghost" onclick="filterInventory('Disponible')" style="font-size:12px;color:var(--ok)">Disponibles (${invAvailable})</button><button class="ghost" onclick="filterInventory('Entregada')" style="font-size:12px;color:var(--blue)">Entregadas (${invDelivered})</button></div><div id="inventoryList">${inv.length?inv.map(i=>{const product=products.find(p=>p.id===i.product_id);const sc=i.status==="Disponible"?"var(--ok)":i.status==="Entregada"?"var(--blue)":"var(--bad)";return `<div style="border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:8px;border-left:4px solid ${sc}"><div style="display:flex;justify-content:space-between;align-items:start;gap:8px"><div style="flex:1"><b style="font-size:12px">${product?.name||"Producto"}</b> <span class="tag ${i.status==='Disponible'?'':'warn'}" style="font-size:9px">${i.status}</span><div style="font-size:12px;margin-top:4px">📧 ${i.email}</div><div style="font-size:11px;color:var(--muted)">🔑 ${i.password}</div></div><div style="display:flex;gap:4px;flex-shrink:0"><button onclick="editInventoryItem('${i.id}')" style="padding:4px 8px;border:0;border-radius:6px;background:rgba(8,119,255,.1);color:var(--blue);font-size:10px;cursor:pointer;font-weight:700">Editar</button>${i.status==="Disponible"?`<button onclick="deleteInventory('${i.id}')" style="padding:4px 8px;border:0;border-radius:6px;background:rgba(239,68,68,.1);color:var(--bad);font-size:10px;cursor:pointer">Eliminar</button>`:""}</div></div></div>`}).join(""):`<div style="text-align:center;padding:30px"><p class="muted">Sin cuentas en inventario.</p></div>`}</div></div>`;
+        content+=`<div class="card section"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px"><div><h2>Cuentas en inventario</h2><p class="muted">Gestiona las cuentas disponibles para entregar.</p></div></div><div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap"><button class="ghost" onclick="filterInventory('all')" style="font-size:12px">Todas (${inv.length})</button><button class="ghost" onclick="filterInventory('Disponible')" style="font-size:12px;color:var(--ok)">Disponibles (${invAvailable})</button><button class="ghost" onclick="filterInventory('Entregada')" style="font-size:12px;color:var(--blue)">Entregadas (${invDelivered})</button></div><div id="inventoryList">${inv.length?inv.map(i=>{const product=products.find(p=>p.id===i.product_id);const sc=i.status==="Disponible"?"var(--ok)":i.status==="Entregada"?"var(--blue)":"var(--bad)";return `<div style="border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:8px;border-left:4px solid ${sc}"><div style="display:flex;justify-content:space-between;align-items:start;gap:8px"><div style="flex:1"><b style="font-size:12px">${product?.name||"Producto"}</b> <span class="tag ${i.status==='Disponible'?'':'warn'}" style="font-size:9px">${i.status}</span><div style="font-size:12px;margin-top:4px">📧 ${esc(i.email)}</div><div style="font-size:11px;color:var(--muted)">🔑 ${esc(i.password)}</div></div><div style="display:flex;gap:4px;flex-shrink:0"><button onclick="editInventoryItem('${i.id}')" style="padding:4px 8px;border:0;border-radius:6px;background:rgba(8,119,255,.1);color:var(--blue);font-size:10px;cursor:pointer;font-weight:700">Editar</button>${i.status==="Disponible"?`<button onclick="deleteInventory('${i.id}')" style="padding:4px 8px;border:0;border-radius:6px;background:rgba(239,68,68,.1);color:var(--bad);font-size:10px;cursor:pointer">Eliminar</button>`:""}</div></div></div>`}).join(""):`<div style="text-align:center;padding:30px"><p class="muted">Sin cuentas en inventario.</p></div>`}</div></div>`;
       }
       return tabs+content;
+    }
+    function filterStoreProducts(input){
+      const normalize = (value) => value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
+      const query = normalize(input.value);
+      const catalog = input.closest(".distrito-catalog");
+      if (!catalog) return;
+      const cards = Array.from(catalog.querySelectorAll("[data-service-name]"));
+      let visible = 0;
+      for (const card of cards) {
+        card.hidden = !normalize(card.dataset.serviceName).includes(query);
+        if (!card.hidden) visible++;
+      }
+      const status = catalog.querySelector("#distrito-catalog-results");
+      status.textContent = query ? (visible ? `${visible} ${visible === 1 ? "servicio encontrado" : "servicios encontrados"}` : "No encontramos ese servicio.") : "";
     }
     function productCard(p){
       const available=(p.status==="Activo"||!p.status) && Number(p.stock)>0;
@@ -5120,19 +5149,19 @@
         other:`<div style="width:56px;height:56px;background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(99,102,241,.3)"><span style="font-family:Arial,sans-serif;font-size:20px;font-weight:700;color:#fff">?</span></div>`
       };
       const logo = logos[cls] || logos.other;
-      return `<article class="product ${available?"":"unavailable"}">
+      return `<article class="product ${available?"":"unavailable"}" data-service-name="${esc(p.name)}">
         <div class="poster ${cls}">
-          <span class="tag">${isPersonal?"Personal":"1 Mes"}</span>
+          <span class="tag">${isPersonal?"Personal":"Compartido"}</span>
           <span class="stock ${stockClass}">${stockText}</span>
           <div class="logo-word">${logo}</div>
         </div>
         <div class="product-body">
-          <h3>${serviceName(p.name)}</h3>
+          <h3>${esc(serviceName(p.name))}</h3>
           <div class="price-wrap">
             <span class="price">${money(price)}</span>
           </div>
           <div class="divider"></div>
-          ${available && canBuy?`<button class="primary" onclick="openBuy('${p.id}')">Comprar</button>`:
+          ${available && canBuy?`<button class="primary" data-product-id="${esc(p.id)}" onclick="openBuy(this.dataset.productId)">Comprar</button>`:
             available && !canBuy?`<button class="primary" disabled>Limite alcanzado</button>`:
             `<button class="primary" disabled>Agotado</button>`}
           ${isAdmin()?`<div style="display:flex;gap:6px;margin-top:8px"><button onclick="openEditProductModal('${p.id}')" style="flex:1;padding:8px;border:0;border-radius:8px;background:rgba(8,119,255,.1);color:var(--blue);font-size:11px;font-weight:700;cursor:pointer">Editar</button><button onclick="deleteProduct('${p.id}')" style="flex:1;padding:8px;border:0;border-radius:8px;background:rgba(239,68,68,.1);color:var(--bad);font-size:11px;font-weight:700;cursor:pointer">Eliminar</button></div>`:""}
@@ -6821,7 +6850,7 @@
       const hasImg=a.image_data||a.file_url;
       const price=(a.copy_text||"").match(/Precio:\s*(.+)/)?.[1]||a.price||"";
       openModal(`<div>
-        <div class="dialog-head"><div><small class="muted">EDITAR ANUNCIO</small><h2>${a.title}</h2></div><button class="close" onclick="closeModal()">&times;</button></div>
+        <div class="dialog-head"><div><small class="muted">EDITAR ANUNCIO</small><h2>${esc(a.title)}</h2></div><button class="close" onclick="closeModal()">&times;</button></div>
         <div class="form">
           <label>Titulo<input id="editAdTitle" value="${a.title||''}"></label>
           <label>Texto para copiar<textarea id="editAdCopy" rows="3">${a.copy_text||a.short_text||''}</textarea></label>
@@ -7207,7 +7236,7 @@
           '<div style="background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);padding:32px 24px 24px;text-align:center;border-radius:16px 16px 0 0;position:relative">'+
             '<button onclick="closeModal()" style="position:absolute;top:16px;right:16px;width:36px;height:36px;border-radius:50%;border:none;background:rgba(255,255,255,.2);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center">×</button>'+
             '<div style="width:72px;height:72px;border-radius:50%;background:'+avatarBg+';margin:0 auto 16px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:bold;color:#fff;box-shadow:0 4px 20px rgba(0,0,0,.2);border:4px solid rgba(255,255,255,.3)">'+(u.name||"?").charAt(0).toUpperCase()+'</div>'+
-            '<h2 style="margin:0 0 4px;color:#fff;font-size:22px;font-weight:700">'+(u.name||"Usuario")+'</h2>'+
+            '<h2 style="margin:0 0 4px;color:#fff;font-size:22px;font-weight:700">'+esc(u.name||"Usuario")+'</h2>'+
             '<p style="margin:0;color:rgba(255,255,255,.8);font-size:13px">'+(u.email||"")+'</p>'+
             '<div style="display:flex;gap:8px;justify-content:center;margin-top:16px">'+
               '<span style="background:'+roleColor+';color:#fff;padding:6px 14px;border-radius:20px;font-size:11px;font-weight:700">'+role+'</span>'+
