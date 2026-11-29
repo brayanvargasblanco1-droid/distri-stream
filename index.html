@@ -2155,7 +2155,7 @@
 
   </style>
   <!-- Visual transformation overlay 2026 (carga al final para sobrescribir) -->
-  <link rel="stylesheet" href="distrito-2026.css?v=7">
+  <link rel="stylesheet" href="distrito-2026.css?v=8">
   <style>
     /* Banner PWA: encima de la barra móvil (nav fija z 9999). Regla global al
        final del <head> para ganar la cascada siempre. */
@@ -2597,11 +2597,14 @@
     let pullStartY=0,pullCurrentY=0,isPulling=false,isRefreshing=false;
     const pullIndicator=$("#pullIndicator"),pullText=$("#pullText");
     const PULL_THRESHOLD=80;
+    const pullBound = new WeakSet();
     function initPullToRefresh(){
       const main=$(".main");
-      if(!main)return;
+      if(!main || isAdmin() || pullBound.has(main)) return;
+      pullBound.add(main);
       main.addEventListener("touchstart",e=>{
-        if(main.scrollTop<=0&&!isRefreshing){pullStartY=e.touches[0].clientY;isPulling=true}
+        isPulling=main.scrollTop<=0 && window.scrollY<=0 && !isRefreshing;
+        if(isPulling) pullCurrentY=pullStartY=e.touches[0].clientY;
       },{passive:true});
       main.addEventListener("touchmove",e=>{
         if(!isPulling||isRefreshing)return;
@@ -2619,10 +2622,11 @@
       main.addEventListener("touchend",()=>{
         if(!isPulling||isRefreshing)return;
         const diff=pullCurrentY-pullStartY;
-        if(diff>PULL_THRESHOLD&&main.scrollTop<=0){refreshData()}
+        if(diff>PULL_THRESHOLD && main.scrollTop<=0 && window.scrollY<=0){refreshData()}
         else{resetPull()}
         isPulling=false;
       });
+      main.addEventListener("touchcancel",()=>{ isPulling=false; resetPull(); },{passive:true});
     }
     async function refreshData(){
       isRefreshing=true;
@@ -2651,7 +2655,8 @@
       // a /health distingue "sin internet" de "el navegador/dispositivo bloquea
       // la conexión" (VPN, antivirus, bloqueador de anuncios, cookies de 3ros).
       let res=null, lastErr=null;
-      for(let intento=0;intento<3&&!res;intento++){
+      const attempts=path==="topups" && opt.method==="PATCH" ? 1 : 3;
+      for(let intento=0;intento<attempts&&!res;intento++){
         const ctrl=new AbortController();
         const timer=setTimeout(()=>ctrl.abort(),10000);
         try{
@@ -2663,7 +2668,7 @@
           });
         }catch(e){
           lastErr=e;
-          if(intento<2) await new Promise(r=>setTimeout(r,500*(intento+1)));
+          if(intento+1<attempts) await new Promise(r=>setTimeout(r,500*(intento+1)));
         }finally{
           clearTimeout(timer);
         }
@@ -2723,8 +2728,7 @@
         }
         // Refrescar solo si el usuario está mirando la sección de reportes
         if(state.view==="reports" && !$("#modal")?.classList.contains("show")){
-          const main=$(".main-content");
-          if(main) main.innerHTML=renderView();
+          if($("#appView")) renderApp();
         }
       }catch(e){console.warn("onRealtimeReport:",e)}
     };
@@ -3168,23 +3172,34 @@
       document.body.appendChild(dialog);
       dialog.showModal();
     }
-    async function boot(welcome=false){
-      showLoading("Cargando tu panel...", "boot");
+    async function boot(welcome=false, background=false){
+      const initial=!$("#appView");
+      const sessionUser=state.user?.id;
+      if(initial) showLoading("Cargando tu panel...", "boot");
       try{
         const res=await api("bootstrap");
+        if(!initial && state.user?.id!==sessionUser) return;
+        if(!res.user) throw new Error("Sesión inválida");
+        const reportsChanged=background && JSON.stringify(state.reports)!==JSON.stringify(res.reports || []);
         state={...emptyState(),...res,view:state.view || "home"};
         if(state.settings&&state.settings.payment){
           paymentSettings={...DEFAULT_PAYMENT,...state.settings.payment};
           updatePaymentConstants();
         }
-        if(!state.user) throw new Error("Sesion invalida");
         normalizeViewForRole();
+        if(!initial){
+          if(!background || (reportsChanged && ["admin","reports"].includes(state.view)
+              && !$("#modal")?.classList.contains("show") && !document.activeElement?.matches("input, textarea, select"))){
+            renderApp();
+          }
+          return;
+        }
         // Marca de versión: al desplegar una versión nueva se avisa con un toast
         // (evita el "no veo ningún cambio" por caché del navegador/PWA).
-        const APP_VERSION = "2026.11.28-registro-y-menu";
+        const APP_VERSION = "2026.11.28-operacion-admin";
         const prevVer = localStorage.getItem("dsVersion");
         if(prevVer && prevVer !== APP_VERSION){
-          setTimeout(()=>toast("Actualización disponible: acceso y navegación renovados","ok"), 1200);
+          setTimeout(()=>toast("Administración actualizada","ok"), 1200);
         }
         localStorage.setItem("dsVersion", APP_VERSION);
         // REALTIME: conectar socket de reportes (config llega en el bootstrap)
@@ -3201,7 +3216,7 @@
           window.history.replaceState({},'',window.location.pathname);
           setTimeout(()=>{ if(state && state.user && navItems().some(([v])=>v===gv)) setView(gv); },400);
         }
-      }catch(e){ hideLoading(); throw e; }
+      }catch(e){ if(initial) hideLoading(); throw e; }
     }
     async function logout(){
       try{await api("logout",{method:"POST"})}catch(e){/* best effort: limpiar sesion local igualmente */}
@@ -3233,7 +3248,7 @@
     // ─── NAVEGACION ────────────────────────────────────
     function navItems(){
       if(isAdmin()) return [
-        ["admin","Panel",icons.admin],["sales","Ventas",icons.orders],["users","Usuarios",icons.users],["payments","Recargas",icons.wallet],["reports","Reportes",icons.reports],
+        ["admin","Panel",icons.admin],["sales","Ventas",icons.orders],["management","Gestión",icons.admin],["users","Usuarios",icons.users],["payments","Recargas",icons.wallet],["reports","Reportes",icons.reports],
         ["store","Inventario",icons.store],["ads","Publicidad",icons.ads],["analytics","Estudios",icons.chart],["audit","Auditoria",icons.reports],["settings","Datos de pago",icons.admin]
       ];
       return [["home","Inicio",icons.home],["store","Tienda",icons.store],["orders","Compras",icons.orders],["history","Movimientos",icons.history],["reports","Soporte",icons.reports],["ads","Material",icons.ads]];
@@ -3249,7 +3264,7 @@
     }
     function navMoreGroups(){
       if(isAdmin()) return [
-        {g:"Gestión", items:[["users","Usuarios",icons.users],["reports","Reportes",icons.reports],["store","Inventario",icons.store],["ads","Publicidad",icons.ads]]},
+        {g:"Operación", items:[["users","Usuarios",icons.users],["reports","Reportes",icons.reports],["store","Inventario",icons.store],["ads","Publicidad",icons.ads]]},
         {g:"Análisis", items:[["analytics","Estudios",icons.chart],["audit","Auditoría",icons.reports]]},
         {g:"Configuración", items:[["settings","Datos de pago",icons.admin]]}
       ];
@@ -3269,7 +3284,7 @@
     function isMoreView(v){ return navMoreFlat().some(x=>x[0]===v); }
     function navItemBtn(it,extra){
       const [v,t,svg]=it;
-      return `<button class="${state.view===v?"active":""}" onclick="setView('${v}')${extra||""}">${svg}<span>${t}</span></button>`;
+      return `<button class="${state.view===v?"active":""}" ${state.view===v?'aria-current="page"':""} onclick="setView('${v}')${extra||""}">${svg}<span>${t}</span></button>`;
     }
     function navGroupsHtml(extra){
       return navMoreGroups().map(gr=>`
@@ -3324,36 +3339,21 @@
       setTimeout(()=>{ if(o && !o.classList.contains("show")) o.style.display="none"; },240);
     }
     function setView(view){
-      if(!state.view || state.view===view){} // permitir repetir si se quiere
+      const changed=state.view!==view;
       state.view=view;
-      // La app ya está montada: mostrar un breve skeleton (estado de carga) y
-      // luego pintar el contenido con su animación de entrada. Un rAF basta
-      // para que el navegador dibuje el skeleton antes del render.
-      if($(".main-content")){
-        const main=$(".main-content");
-        main.innerHTML = stateLoading();
-        requestAnimationFrame(()=>{
-          main.innerHTML = renderView();
-          document.querySelectorAll(".nav button, .mobile-nav button, .nav-more-box button, .more-sheet button").forEach(b=>{
-            const v=b.getAttribute("onclick")?.match(/setView\('([^']+)'\)/)||null;
-            b.classList.toggle("active", v && v[1]===state.view);
-          });
-          // Capa "Más": si la vista actual está agrupada, resaltar el disparador
-          document.querySelectorAll("#navMoreToggle, #mobMoreBtn").forEach(b=>{
-            b.classList.toggle("active", isMoreView(state.view));
-          });
-          closeMoreSheet();
-          afterRender();
-        });
-        return;
-      }
+      closeMoreSheet();
       renderApp();
+      if(changed){
+        $(".main")?.scrollTo(0,0);
+        window.scrollTo(0,0);
+      }
+      if(changed && view==="audit" && isAdmin()) audit();
     }
     function afterRender(){
       setTimeout(()=>{initPullToRefresh();initEffects();if(typeof Tienda!=="undefined"&&document.querySelector(".t-tab"))Tienda.render();if(state.view==="home")startCarousel()},100);
     }
     function pageTitle(){
-      return ({home:"Inicio",store:isAdmin()?"Inventario":"Tienda",orders:"Mis compras",sales:"Ventas",history:"Historial de Movimientos",reports:"Reportes y soporte",ads:isAdmin()?"Publicidad":"Material de ventas",users:"Usuarios",payments:"Recarga de saldo",admin:"Panel administrador",analytics:"Estudio general",audit:"Auditoria",settings:"Datos de pago",inventory:"Cuentas",products:"Productos"}[state.view]||"Distrito");
+      return ({home:"Inicio",store:isAdmin()?"Inventario":"Tienda",orders:"Mis compras",sales:"Ventas",history:"Historial de Movimientos",reports:"Reportes y soporte",ads:isAdmin()?"Publicidad":"Material de ventas",users:"Usuarios",payments:"Recarga de saldo",admin:"Panel administrador",analytics:"Estudio general",audit:"Auditoria",settings:"Datos de pago",management:"Gestión",inventory:"Cuentas",products:"Productos"}[state.view]||"Distrito");
     }
     function pageSubtitle(){
       if(isAdmin()) return "";
@@ -3366,14 +3366,16 @@
       // Si el shell ya está montado (cambio de sección o refresco de datos),
       // solo se reemplaza el contenido y se marca el botón activo: la barra
       // inferior y el menú lateral ya NO se reconstruyen (antes rebotaban).
-      if($(".main-content") && $(".side") && $(".app")){
-        $(".main-content").innerHTML = renderView();
+      if($("#appView") && $(".side") && $(".app")){
+        $("#appView").innerHTML = renderView();
         document.querySelectorAll(".nav button, .mobile-nav button, .nav-more-box button, .more-sheet button").forEach(b=>{
           const m=b.getAttribute("onclick")?.match(/setView\('([^']+)'\)/)||null;
-          b.classList.toggle("active", !!(m && m[1]===state.view));
+          const active=!!(m && (m[1]===state.view || (m[1]==="management" && isMoreView(state.view))));
+          b.classList.toggle("active",active);
+          if(active) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current");
         });
         document.querySelectorAll("#navMoreToggle, #mobMoreBtn").forEach(b=>{
-          b.classList.toggle("active", isMoreView(state.view));
+          b.classList.toggle("active", isMoreView(state.view)||state.view==="management");
         });
         afterRender();
         return;
@@ -3394,14 +3396,14 @@
           <div class="nav-title">${isAdmin()?"Administración":isReseller()?"Revendedor":"Mi cuenta"}</div>
           <nav class="nav" aria-label="Menú principal">
             ${navPrimary().map(it=>navItemBtn(it,"")).join("")}
-            <button id="navMoreToggle" class="${isMoreView(state.view)?"active":""}" aria-controls="navMoreBox" aria-expanded="false" onclick="toggleNavMore()">${NAV_ICON_MORE}<span>Más</span></button>
+            ${isAdmin()?navItemBtn(["management","Gestión",icons.admin],""):`<button id="navMoreToggle" class="${isMoreView(state.view)?"active":""}" aria-controls="navMoreBox" aria-expanded="false" onclick="toggleNavMore()">${NAV_ICON_MORE}<span>Más</span></button>`}
           </nav>
-          <div class="nav-more-box" id="navMoreBox">${navGroupsHtml("")}</div>
+          ${isAdmin()?"":`<div class="nav-more-box" id="navMoreBox">${navGroupsHtml("")}</div>`}
         </aside>
         <!-- Navegación Móvil (lo esencial + botón Más) -->
         <nav class="mobile-nav" aria-label="Menú principal">
           ${navPrimary().map(it=>navItemBtn(it,"")).join("")}
-          <button id="mobMoreBtn" class="${isMoreView(state.view)?"active":""}" onclick="openMoreSheet()">${NAV_ICON_MORE}<span>Más</span></button>
+          ${isAdmin()?navItemBtn(["management","Gestión",icons.admin],""):`<button id="mobMoreBtn" class="${isMoreView(state.view)?"active":""}" onclick="openMoreSheet()">${NAV_ICON_MORE}<span>Más</span></button>`}
         </nav>
         <!-- Hoja inferior con el resto de opciones (móvil) -->
         <div class="more-sheet-overlay" id="moreSheetOverlay" onclick="closeMoreSheet()">
@@ -3410,15 +3412,15 @@
               <b>Más opciones</b>
               <button onclick="closeMoreSheet()" aria-label="Cerrar">✕</button>
             </div>
-            ${navGroupsHtml(";closeMoreSheet()")}
+            ${isAdmin()?"":navGroupsHtml(";closeMoreSheet()")}
           </div>
         </div>
         <main class="main main-content app-anim">
-          <header class="top">
+          <header class="top ${isAdmin()?"distrito-admin-header":""}">
+            ${isAdmin()?`<button class="distrito-panel-link" type="button" onclick="setView('admin')">${icons.admin}<span>Panel de administración</span></button>`:""}
             <div class="top-actions">
               <div class="user-header">
                 ${isReseller() ? `<div class="role-badge reseller">🏷️ REVENDEDOR</div>` : ""}
-                ${isAdmin() ? `<div class="role-badge admin">👑 ADMIN</div>` : ""}
                 ${isClient() ? `<div class="role-badge client">👤 CLIENTE</div>` : ""}
                 <button class="header-icon-btn" onclick="toggleAlerts(event)" title="Notificaciones">
                   ${icons.bell}
@@ -3429,7 +3431,7 @@
                   <span>${money(u.balance)}</span>
                 </button>`:""}
                 <div style="position:relative">
-                  <button class="user-avatar-btn" onclick="toggleUserMenu(event)" title="Mi cuenta" style="background:transparent;border:none;padding:0">${getAvatarDisplay(u.name, 40)}</button>
+                  <button class="user-avatar-btn" onclick="toggleUserMenu(event)" title="Mi cuenta" aria-label="Mi cuenta" style="background:transparent;border:none;padding:0">${getAvatarDisplay(u.name, 40)}${isAdmin()?'<span>Mi cuenta</span>':""}</button>
                   <div class="user-dropdown" id="userDropdown">
                     <button class="user-dropdown-item" onclick="openAvatarPicker()">
                       <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg>
@@ -3454,14 +3456,14 @@
                     <div class="user-dropdown-divider"></div>
                     <button class="user-dropdown-item danger" onclick="logout()">
                       <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                      Cerrar Sesion
+                      Cerrar sesión
                     </button>
                   </div>
                 </div>
               </div>
             </div>
           </header>
-          ${renderView()}
+          <div id="appView">${renderView()}</div>
         </main>
       </div>`;
       afterRender();
@@ -3507,15 +3509,18 @@
         return stateError("Ocurrió un error al mostrar esta sección: " + (e && e.message ? e.message : "error inesperado"), `location.reload()`);
       }
     }
+    function management(){
+      return `<section class="distrito-admin-intro"><div><h1>Gestión</h1><p>Administra tu operación desde un mismo espacio.</p></div></section>
+        <div class="distrito-manage-grid">${navMoreGroups().map(group=>`<section class="card distrito-manage-group"><h2>${group.g}</h2><div>${group.items.map(item=>navItemBtn(item,"")).join("")}</div></section>`).join("")}</div>`;
+    }
+    function adminSectionToolbar(){
+      return `<div class="distrito-manage-toolbar"><button type="button" onclick="setView('management')">← Gestión</button>
+        <label>Ir a <select onchange="setView(this.value)">${navMoreGroups().map(group=>`<optgroup label="${group.g}">${group.items.map(([key,label])=>`<option value="${key}" ${key===state.view?"selected":""}>${label}</option>`).join("")}</optgroup>`).join("")}</select></label></div>`;
+    }
     function renderView(){
-      if(state.view === "audit" && isAdmin() && !window.__auditLoading && !window.__suppressAuditLoad){
-        window.__auditLoading = true;
-        audit().finally(()=>{ window.__auditLoading = false; });
-        return `<section class="card" style="padding:60px;text-align:center;color:var(--muted)"><div style="font-size:40px;margin-bottom:10px">📋</div>Cargando auditoria...</section>`;
-      }
-      const viewMap = {home,store,orders,history:renderHistory,reports,ads,users,payments,admin,analytics,audit:auditView,settings,inventory,sales};
+      const viewMap = {home,store,orders,history:renderHistory,reports,ads,users,payments,admin,analytics,audit:auditView,settings,inventory,sales,management};
       const fn = viewMap[state.view] || home;
-      return safeRender(fn);
+      return (isAdmin() && isMoreView(state.view) ? adminSectionToolbar() : "") + safeRender(fn);
     }
 
     // ─── HOME ──────────────────────────────────────────
@@ -3837,68 +3842,20 @@
     function admin(){
       const pendingTopups=state.topups.filter(t=>t.status==="Pendiente").length;
       const activeUsers=state.users.filter(u=>(u.status||"Activo")==="Activo").length;
-      const expiring=state.orders.filter(o=>{const left=daysLeft(o.expires_at);return left!==null&&left>=0&&left<=7}).length;
-      const totalOrders=state.orders.length||1;
-      const todayOrders=state.orders.filter(o=>{const d=new Date(o.created_at||o.expires_at);const t=new Date();return d.toDateString()===t.toDateString()}).length;
-      const totalRevenue=state.orders.reduce((s,o)=>s+Number(o.amount||o.total||0),0);
-      // Ventas activas del negocio (todas las órdenes válidas sin vencer)
-      const ventasActivas = state.orders.filter(o => !["Cancelado","Reembolsado"].includes(o.status) && (()=>{const l=daysLeft(o.expires_at); return l!==null && l>=0;})()).length;
-      
-      return `<section style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px">
-        <!-- TARJETA VENTAS (solo dato; navegar está en la barra) -->
-        <div class="topup-metric-card blue">
-          <div class="metric-glow"></div>
-          <div class="metric-header">
-            <div class="metric-icon">🛒</div>
-            <div class="metric-badge approved-badge">${ventasActivas > 0 ? '⚡' : '✓'}</div>
-          </div>
-          <div class="metric-value">${ventasActivas}</div>
-          <div class="metric-label">Ventas Activas</div>
-          <div class="metric-detail">${todayOrders} hoy · ${money(totalRevenue)} en ventas</div>
-          ${ventasActivas > 0 ? `<div class="metric-progress"><div class="progress-bar" style="width:${Math.min(ventasActivas * 5, 100)}%"></div></div>` : ''}
-        </div>
-        
-        <!-- TARJETA USUARIOS (solo dato) -->
-        <div class="topup-metric-card green">
-          <div class="metric-glow"></div>
-          <div class="metric-header">
-            <div class="metric-icon">👥</div>
-            <div class="metric-badge approved-badge">📈</div>
-          </div>
-          <div class="metric-value success">${activeUsers}</div>
-          <div class="metric-label">Usuarios Activos</div>
-          <div class="metric-detail">${state.users.length} registrados en total</div>
-          <div class="metric-trend positive">+${activeUsers} activos</div>
-        </div>
-        
-        <!-- TARJETA RECARGAS (accionable SOLO si hay cola pendiente) -->
-        <div class="topup-metric-card pending" ${pendingTopups > 0 ? `onclick="setView('payments')"` : ''} style="${pendingTopups > 0 ? 'cursor:pointer' : 'cursor:default'}">
-          <div class="metric-glow"></div>
-          <div class="metric-header">
-            <div class="metric-icon">💰</div>
-            <div class="metric-badge ${pendingTopups > 0 ? 'active' : ''}">${pendingTopups > 0 ? '⚡' : '✓'}</div>
-          </div>
-          <div class="metric-value">${pendingTopups}</div>
-          <div class="metric-label">Por Aprobar</div>
-          <div class="metric-detail">${pendingTopups > 0 ? 'Recargas pendientes' : 'Sin pendientes'}</div>
-          ${pendingTopups > 0 ? `<div class="metric-progress"><div class="progress-bar" style="width:${Math.min(pendingTopups * 20, 100)}%"></div></div>` : ''}
-          ${pendingTopups > 0 ? `<div class="metric-action">Revisar ahora →</div>` : ''}
-        </div>
-        
-        <!-- TARJETA POR VENCER (solo dato) -->
-        <div class="topup-metric-card rejected">
-          <div class="metric-glow"></div>
-          <div class="metric-header">
-            <div class="metric-icon">⏰</div>
-            <div class="metric-badge rejected-badge">⚠️</div>
-          </div>
-          <div class="metric-value danger">${expiring}</div>
-          <div class="metric-label">Por Vencer</div>
-          <div class="metric-detail">Cuentas en los próximos 7 días</div>
-          ${expiring > 0 ? `<div class="metric-trend negative">⚠️ ${expiring} pronto</div>` : `<div class="metric-trend positive">✓ Sin alertas</div>`}
-        </div>
+      const active=state.orders.filter(o=>matchesSalesStatus(o,"active")).length;
+      const expiring=state.orders.filter(o=>matchesSalesStatus(o,"expiring")).length;
+      const name=String(state.user?.name||"").trim().split(/\s+/)[0];
+      const metrics=[
+        [icons.orders,"Ventas activas",active,"Órdenes vigentes","openSalesStatus('active')"],
+        [icons.users,"Usuarios activos",activeUsers,`${state.users.length} registrados en total`,"setView('users')"],
+        [icons.wallet,"Recargas por aprobar",pendingTopups,"Pagos pendientes de revisión","openPendingTopups()"],
+        [icons.history,"Cuentas por vencer",expiring,"En los próximos 7 días","openSalesStatus('expiring')"]
+      ];
+      return `<section class="distrito-admin-intro"><div><span>Sesión de administrador</span><h1>${name?"Hola, "+esc(name):"Panel de administración"}</h1><p>Revisa las ventas, los próximos vencimientos y los pagos pendientes.</p></div></section>
+      <section class="distrito-admin-metrics" aria-label="Estado de la operación">
+        ${metrics.map(([icon,label,count,detail,action])=>`<button type="button" class="distrito-admin-metric" onclick="${action}"><span class="distrito-admin-icon">${icon}</span><span>${label}</span><strong>${count}</strong><small>${detail}</small></button>`).join("")}
       </section>
-      
+
       <section class="section">
         <div class="card" style="overflow:hidden">
           <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap;gap:12px">
@@ -3948,16 +3905,18 @@
     let auditLogs = [];
     async function audit(){
       if(!isAdmin()) return setView('home');
-      showLoading("Cargando auditoria...");
+      if(window.__auditLoading) return;
+      window.__auditLoading=true;
       window.__auditError = null;
+      if(state.view==="audit") renderApp();
       try{
         auditLogs = await api("audit-log");
       }catch(e){
         auditLogs = [];
         window.__auditError = (e && e.message) ? e.message : "No se pudo conectar con el servidor";
       }
-      hideLoading();
-      renderApp();
+      window.__auditLoading=false;
+      if(state.view==="audit") renderApp();
     }
     function auditView(){
       if(!isAdmin()) return setView('home');
@@ -4001,7 +3960,7 @@
             <button onclick="audit()" style="padding:8px 14px;border:0;border-radius:8px;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;font-size:11px;font-weight:700;cursor:pointer">↻ Actualizar</button>
           </div>
           <div style="display:grid;gap:10px;padding:16px 20px">
-            ${window.__auditError ? stateError(window.__auditError, "audit()") : (auditLogs.length ? rows : stateEmpty("📋", "Sin registros de auditoría aún", "Las acciones de admin (crear/editar/eliminar usuarios, recargas, reportes) quedarán registradas aquí."))}
+            ${window.__auditLoading ? '<p role="status">Cargando registros de auditoría…</p>' : window.__auditError ? stateError(window.__auditError, "audit()") : (auditLogs.length ? rows : stateEmpty("📋", "Sin registros de auditoría aún", "Las acciones de admin (crear/editar/eliminar usuarios, recargas, reportes) quedarán registradas aquí."))}
           </div>
         </section>`;
     }
@@ -5293,19 +5252,27 @@
     // ─── VENTAS (SOLO ADMIN: control total de todas las órdenes) ────────
     let salesFilter = { q: "", status: "all", page: 1 };
     const SALES_PAGE = 20;
+    function matchesSalesStatus(order,status){
+      const closed=["Cancelado","Reembolsado"].includes(order.status);
+      if(status==="all") return true;
+      if(status==="closed") return closed;
+      if(closed) return false;
+      const left=daysLeft(order.expires_at);
+      if(left===null) return false;
+      if(status==="expired") return left<0;
+      if(["Pendiente","Bloqueado","Inactivo"].includes(order.status)) return false;
+      if(status==="active") return left>=0;
+      return status==="expiring" && left>=0 && left<=7;
+    }
+    function openSalesStatus(status){
+      salesFilter={q:"",status,page:1};
+      setView("sales");
+    }
     function sales(){
-      if(!isAdmin()) return setView('home');
-      const all = state.orders || [];
-      const active = all.filter(o => { const l = daysLeft(o.expires_at); return l !== null && l >= 0; });
-      const expired = all.filter(o => { const l = daysLeft(o.expires_at); return l !== null && l < 0; });
-      const closed = all.filter(o => ["Cancelado","Reembolsado"].includes(o.status));
-      const revenue = all.filter(o => !["Cancelado","Reembolsado"].includes(o.status)).reduce((s,o) => s + Number(o.amount ?? o.total ?? 0), 0);
-      const tabs = [
-        ["all", `📋 Todas (${all.length})`],
-        ["active", `✓ Activas (${active.length})`],
-        ["expired", `⚰️ Vencidas (${expired.length})`],
-        ["closed", `💸 Canceladas (${closed.length})`]
-      ];
+      if(!isAdmin()) return "";
+      const all=state.orders || [];
+      const revenue=all.filter(o=>!matchesSalesStatus(o,"closed")).reduce((sum,o)=>sum+Number(o.amount ?? o.total ?? 0),0);
+      const tabs=[["all","Todas"],["active","Activas"],["expiring","Por vencer"],["expired","Vencidas"],["closed","Canceladas"]];
       return `<section class="card" style="padding:0;overflow:hidden">
         <div style="padding:20px 24px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
           <div>
@@ -5318,30 +5285,37 @@
           </div>
         </div>
         <div style="padding:14px 20px;border-bottom:1px solid var(--line)">
-          <div style="display:flex;gap:10px;flex-wrap:wrap">
-            <input id="salesSearch" value="${esc(salesFilter.q||'')}" oninput="salesFilter.q=this.value;salesFilter.page=1;renderSalesList()" placeholder="Buscar código, producto o cliente..." style="flex:1;min-width:200px;padding:10px 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font-size:13px">
-            ${tabs.map(([k,label]) => `<button onclick="salesFilter.status='${k}';salesFilter.page=1;renderApp()" style="padding:7px 14px;border-radius:20px;font-size:11px;font-weight:700;cursor:pointer;${salesFilter.status===k?'background:var(--blue);color:#fff;border:0':'background:var(--panel);color:var(--muted);border:1px solid var(--line)'}">${label}</button>`).join("")}
+          <div class="distrito-sales-filters">
+            <input id="salesSearch" type="search" aria-label="Buscar ventas" value="${esc(salesFilter.q||'')}" oninput="salesFilter.q=this.value;salesFilter.page=1;renderSalesList()" placeholder="Buscar código, producto o cliente..." style="flex:1;min-width:200px;padding:10px 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font-size:13px">
+            <div class="distrito-filter-tray">${tabs.map(([key,label])=>`<button type="button" aria-pressed="${salesFilter.status===key}" onclick="salesFilter.status='${key}';salesFilter.page=1;renderApp()">${label} <small>${all.filter(o=>matchesSalesStatus(o,key)).length}</small></button>`).join("")}</div>
           </div>
         </div>
-        <div id="salesList">${renderSalesList()}</div>
+        <div id="salesList">${renderSalesList(false)}</div>
       </section>`;
     }
     function filteredSales(){
-      const q = (salesFilter.q || "").toLowerCase();
-      let rows = (state.orders || []).slice();
-      if(salesFilter.status === 'active') rows = rows.filter(o => { const l = daysLeft(o.expires_at); return l !== null && l >= 0; });
-      else if(salesFilter.status === 'expired') rows = rows.filter(o => { const l = daysLeft(o.expires_at); return l !== null && l < 0; });
-      else if(salesFilter.status === 'closed') rows = rows.filter(o => ["Cancelado","Reembolsado"].includes(o.status));
-      if(q) rows = rows.filter(o => `${o.code||""} ${o.product_name||""} ${o.client_name||""} ${o.delivered_data||""}`.toLowerCase().includes(q));
+      const q=(salesFilter.q || "").trim().toLowerCase();
+      const usersById=new Map(state.users.map(user=>[user.id,user]));
+      let rows=state.orders.filter(o=>matchesSalesStatus(o,salesFilter.status));
+      if(q) rows=rows.filter(o=>{
+        const user=usersById.get(o.user_id);
+        return [o.code,o.product_name,o.client_name,user?.name,user?.email].some(value=>String(value||"").toLowerCase().includes(q));
+      });
       rows.sort((a,b) => (b.created_at||"").localeCompare(a.created_at||""));
       return rows;
     }
-    function renderSalesList(){
+    function renderSalesList(update=true){
       const rows = filteredSales();
-      const start = (salesFilter.page-1)*SALES_PAGE;
-      const pageRows = rows.slice(start, start+SALES_PAGE);
-      const totalPages = Math.max(1, Math.ceil(rows.length/SALES_PAGE));
-      if(!pageRows.length) return `<div style="padding:50px 20px;text-align:center">${stateEmpty("🛒", "Sin ventas aquí", "No hay órdenes que coincidan con el filtro actual.")}</div>`;
+      const totalPages=Math.max(1,Math.ceil(rows.length/SALES_PAGE));
+      salesFilter.page=Math.min(salesFilter.page,totalPages);
+      const start=(salesFilter.page-1)*SALES_PAGE;
+      const pageRows=rows.slice(start,start+SALES_PAGE);
+      if(!pageRows.length){
+        const empty=stateEmpty("","Sin ventas para este filtro","Cambia el estado o prueba otra búsqueda.");
+        const list=update && $("#salesList");
+        if(list) list.innerHTML=empty;
+        return empty;
+      }
       const rowsHtml = pageRows.map(o => {
         const left = daysLeft(o.expires_at);
         const user = state.users.find(u => u.id === o.user_id) || {};
@@ -5350,16 +5324,14 @@
         let statusBadge;
         if(isClosed) statusBadge = `<span style="display:inline-block;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:800;background:rgba(239,68,68,.1);color:#ef4444">💸 ${o.status}</span>`;
         else if(isExpired) statusBadge = `<span style="display:inline-block;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:800;background:rgba(107,33,168,.1);color:#6b21a8">⚰️ Vencida</span>`;
-        else if(left !== null && left <= 3) statusBadge = `<span style="display:inline-block;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:800;background:rgba(239,68,68,.1);color:#ef4444">🔴 Vence ${left}d</span>`;
+        else if(["Pendiente","Bloqueado","Inactivo"].includes(o.status)) statusBadge = `<span class="distrito-status">${esc(o.status)}</span>`;
+        else if(left===null) statusBadge = '<span class="distrito-status">Sin fecha de vencimiento</span>';
+        else if(left <= 3) statusBadge = `<span style="display:inline-block;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:800;background:rgba(239,68,68,.1);color:#ef4444">🔴 Vence ${left}d</span>`;
         else if(left !== null && left <= 7) statusBadge = `<span style="display:inline-block;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:800;background:rgba(217,119,6,.1);color:#d97706">🟡 Vence ${left}d</span>`;
         else statusBadge = `<span style="display:inline-block;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:800;background:rgba(16,185,129,.1);color:#10b981">✅ Activa</span>`;
-        const actions = `
-          <button onclick="openSalesOrder('${o.id}')" style="padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;font-size:11px;font-weight:700">👁️ Ver</button>
-          ${!isClosed ? `<button onclick="openRedeliver('${o.id}')" style="padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;font-size:11px;font-weight:700">🔁 Reentregar</button>` : ""}
-          ${!isClosed ? `<button onclick="confirmCancelSale('${o.id}')" style="padding:6px 12px;border:0;border-radius:8px;background:#ef4444;color:#fff;cursor:pointer;font-size:11px;font-weight:700">💸 Cancelar/Reembolsar</button>` : ""}
-          <button onclick="confirmDeleteSale('${o.id}')" style="padding:6px 12px;border:0;border-radius:8px;background:var(--soft);color:var(--bad);cursor:pointer;font-size:11px;font-weight:700">🗑️</button>`;
+        const actions=`<button class="distrito-control" onclick="openSalesOrder('${o.id}')">Ver detalle</button>`;
         return `<div style="display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap">
-          <div style="width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#667eea,#764ba2);display:grid;place-items:center;color:#fff;font-weight:900;font-size:13px;flex-shrink:0">${serviceName(o.product_name||"P").slice(0,1).toUpperCase()}</div>
+          <div style="width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#667eea,#764ba2);display:grid;place-items:center;color:#fff;font-weight:900;font-size:13px;flex-shrink:0">${esc(serviceName(o.product_name||"P").slice(0,1).toUpperCase())}</div>
           <div style="flex:1;min-width:180px">
             <div style="font-weight:800;font-size:13px">${esc(o.product_name||"Producto")}</div>
             <div style="font-size:11px;color:var(--muted)">${esc(o.code||"Sin código")} · ${esc(o.client_name || user.name || user.email || "Usuario")}</div>
@@ -5377,7 +5349,7 @@
         <span style="align-self:center;font-size:12px;color:var(--muted)">Página ${salesFilter.page} de ${totalPages}</span>
         <button onclick="salesFilter.page=Math.min(${totalPages},salesFilter.page+1);renderSalesList()" ${salesFilter.page>=totalPages?"disabled":""} style="padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;font-size:12px;font-weight:700">→</button>
       </div>` : "";
-      const el = document.getElementById("salesList");
+      const el=update && $("#salesList");
       if(el){ el.innerHTML = rowsHtml + pager; return ""; }
       return rowsHtml + pager;
     }
@@ -5400,6 +5372,11 @@
           <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span style="color:var(--muted);font-size:12px">Vence</span><b style="font-size:13px">${o.expires_at ? formatDate(o.expires_at) : "-"}</b></div>
           ${account.email ? `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span style="color:var(--muted);font-size:12px">Correo</span><b style="font-size:13px">${esc(account.email)}</b></div>` : ""}
           ${account.password ? `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span style="color:var(--muted);font-size:12px">Contraseña</span><b style="font-size:13px">${esc(account.password)}</b></div>` : ""}
+          <div class="distrito-sale-actions">
+            ${matchesSalesStatus(o,"closed")?"":`<button class="distrito-control" onclick="openRedeliver('${o.id}')">Reentregar</button>
+            <button class="distrito-control danger" onclick="confirmCancelSale('${o.id}')">Cancelar o reembolsar</button>`}
+            <button class="distrito-control danger" onclick="confirmDeleteSale('${o.id}')">Eliminar venta</button>
+          </div>
           <div style="display:flex;gap:8px;margin-top:16px">
             <button onclick="closeModal()" style="flex:1;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font-size:13px;font-weight:700;cursor:pointer">Cerrar</button>
             <button onclick="copyText('${escapeJs(o.delivered_data||"")}');toast('Datos copiados','ok')" style="flex:1;padding:12px;border:0;border-radius:10px;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;font-size:13px;font-weight:700;cursor:pointer">📋 Copiar datos</button>
@@ -7718,7 +7695,7 @@
 
     // ─── PAGOS (RECARGAS) ─────────────────────────────────────────
     // Variables globales para la sección de pagos (topupPage ya existe en línea 1498)
-    let topupFilter = 'all';
+    let topupFilter = 'Pendiente';
     let topupSearch = '';
     let topupSortBy = 'created_at';
     let topupSortOrder = 'desc';
@@ -7747,68 +7724,27 @@
       } catch(e) {}
     };
     
+    function openPendingTopups(){
+      topupFilter="Pendiente";
+      setView("payments");
+    }
     function payments(){
-      const pending = state.topups.filter(t => t.status === "Pendiente");
-      const approved = state.topups.filter(t => t.status === "Aprobada");
-      const rejected = state.topups.filter(t => t.status === "Rechazada");
-      const totalPending = pending.reduce((s, t) => s + Number(t.amount || 0), 0);
-      const totalApproved = approved.reduce((s, t) => s + Number(t.amount || 0), 0);
-      
-      if (!topupRefreshInterval) startTopupAutoRefresh();
-      
-      let filtered = state.topups;
-      if (!isAdmin()) filtered = filtered.filter(t => t.user_id === state.user?.id);
-      else if (topupFilter === "Pendiente") filtered = pending;
-      else if (topupFilter === "Aprobada") filtered = approved;
-      else if (topupFilter === "Rechazada") filtered = rejected;
-      else filtered = pending;
-      
-      filtered.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
-      
-      let html = '<section style="margin-bottom:20px">';
-      html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">';
-      html += '<div><h1 style="margin:0;font-size:22px;font-weight:800">💰 Recargas</h1>';
-      html += '<p style="margin:4px 0 0;color:var(--muted);font-size:13px">' + (isAdmin() ? pending.length + ' pendientes · ' + approved.length + ' aprobadas' : 'Tus recargas') + '</p></div>';
-      html += '</div>';
-      
-      if (isAdmin()) {
-        // Tarjeta Pendientes con animacion
-        const pendAnim = pending.length > 0 ? 'animation:pulse 2s infinite' : '';
-        html += '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px">';
-        html += '<div onclick="topupFilter=\'Pendiente\';renderApp()" style="background:rgba(245,158,11,.1);border:2px solid rgba(245,158,11,.4);border-radius:12px;padding:16px;cursor:pointer;position:relative;overflow:hidden;' + pendAnim + '">';
-        html += '<div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,#f59e0b,transparent);animation:shimmer 2s infinite"></div>';
-        html += '<div style="display:flex;justify-content:space-between;align-items:center">';
-        html += '<span style="font-size:32px">⏳</span>';
-        html += '<span style="background:#f59e0b;color:#fff;padding:4px 12px;border-radius:20px;font-size:13px;font-weight:800;box-shadow:0 2px 8px rgba(245,158,11,.4)">' + pending.length + '</span>';
-        html += '</div>';
-        html += '<div style="font-size:15px;font-weight:700;color:#f59e0b;margin-top:10px">Pendientes</div>';
-        html += '<div style="font-size:12px;color:var(--muted)">$' + totalPending.toLocaleString('es-CO') + '</div>';
-        html += '</div>';
-        
-        // Tarjeta Aprobadas
-        html += '<div onclick="topupFilter=\'Aprobada\';renderApp()" style="background:rgba(16,185,129,.1);border:2px solid rgba(16,185,129,.4);border-radius:12px;padding:16px;cursor:pointer;position:relative;overflow:hidden">';
-        html += '<div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,#10b981,transparent)"></div>';
-        html += '<div style="display:flex;justify-content:space-between;align-items:center">';
-        html += '<span style="font-size:32px">✅</span>';
-        html += '<span style="background:#10b981;color:#fff;padding:4px 12px;border-radius:20px;font-size:13px;font-weight:800;box-shadow:0 2px 8px rgba(16,185,129,.4)">' + approved.length + '</span>';
-        html += '</div>';
-        html += '<div style="font-size:15px;font-weight:700;color:#10b981;margin-top:10px">Aprobadas</div>';
-        html += '<div style="font-size:12px;color:var(--muted)">$' + totalApproved.toLocaleString('es-CO') + '</div>';
-        html += '</div>';
-        
-        // Tarjeta Rechazadas
-        html += '<div onclick="topupFilter=\'Rechazada\';renderApp()" style="background:rgba(239,68,68,.1);border:2px solid rgba(239,68,68,.4);border-radius:12px;padding:16px;cursor:pointer;position:relative;overflow:hidden">';
-        html += '<div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,#ef4444,transparent)"></div>';
-        html += '<div style="display:flex;justify-content:space-between;align-items:center">';
-        html += '<span style="font-size:32px">❌</span>';
-        html += '<span style="background:#ef4444;color:#fff;padding:4px 12px;border-radius:20px;font-size:13px;font-weight:800;box-shadow:0 2px 8px rgba(239,68,68,.4)">' + rejected.length + '</span>';
-        html += '</div>';
-        html += '<div style="font-size:15px;font-weight:700;color:#ef4444;margin-top:10px">Rechazadas</div>';
-        html += '<div style="font-size:12px;color:var(--muted)">' + rejected.length + ' rechazadas</div>';
-        html += '</div>';
-        html += '</div>';
+      const adminView=isAdmin();
+      const mine=adminView?state.topups:state.topups.filter(t=>t.user_id===state.user?.id);
+      const tabs=[["Pendiente","Pendientes"],["Aprobada","Aprobadas"],["Rechazada","Rechazadas"]];
+      const filtered=mine.filter(t=>!adminView || t.status===topupFilter)
+        .sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
+      if(!topupRefreshInterval) startTopupAutoRefresh();
+
+      let html=`<section><div class="distrito-admin-intro"><div><h1>Recargas</h1>
+        <p>${adminView?"Revisa el pago antes de acreditar saldo.":"Consulta tus solicitudes de recarga."}</p></div></div>`;
+      if(adminView){
+        html+=`<div class="distrito-admin-metrics distrito-topup-metrics" aria-label="Estado de recargas">${tabs.map(([status,label])=>{
+          const items=mine.filter(t=>t.status===status);
+          const total=items.reduce((sum,t)=>sum+Number(t.amount||0),0);
+          return `<button type="button" class="distrito-admin-metric" aria-pressed="${status===topupFilter}" onclick="topupFilter='${status}';renderApp()"><span>${label}</span><strong>${items.length}</strong><small>${esc(money(total))} en total</small></button>`;
+        }).join("")}</div>`;
       }
-      
       // Boton eliminar para aprobadas/rechazadas
       if (isAdmin() && (topupFilter === 'Aprobada' || topupFilter === 'Rechazada') && filtered.length > 0) {
         html += '<div style="margin-bottom:12px;text-align:right">';
@@ -7817,16 +7753,11 @@
       }
       
       html += '<div style="background:var(--panel);border-radius:12px;overflow:hidden">';
-      html += '<div style="padding:12px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center">';
-      html += '<span style="font-weight:700">' + filtered.length + ' recarga(s)</span>';
-      html += '<div style="display:flex;gap:6px">';
-      html += '<button onclick="topupFilter=\'Pendiente\';renderApp()" style="padding:6px 12px;border:none;border-radius:20px;font-size:11px;font-weight:700;cursor:pointer;background:' + (topupFilter==='Pendiente' ? "'rgba(245,158,11,.2)'" : "var(--soft)") + ';color:' + (topupFilter==='Pendiente' ? "'#f59e0b'" : "var(--muted)") + '">⏳ Pendientes</button>';
-      html += '<button onclick="topupFilter=\'Aprobada\';renderApp()" style="padding:6px 12px;border:none;border-radius:20px;font-size:11px;font-weight:700;cursor:pointer;background:' + (topupFilter==='Aprobada' ? "'rgba(16,185,129,.2)'" : "var(--soft)") + ';color:' + (topupFilter==='Aprobada' ? "'#10b981'" : "var(--muted)") + '">✅ Aprobadas</button>';
-      html += '<button onclick="topupFilter=\'Rechazada\';renderApp()" style="padding:6px 12px;border:none;border-radius:20px;font-size:11px;font-weight:700;cursor:pointer;background:' + (topupFilter==='Rechazada' ? "'rgba(239,68,68,.2)'" : "var(--soft)") + ';color:' + (topupFilter==='Rechazada' ? "'#ef4444'" : "var(--muted)") + '">❌ Rechazadas</button>';
-      html += '</div></div>';
-      
-      if (filtered.length === 0) {
-        html += stateEmpty("📭", "Sin recargas", "Las recargas que solicites aparecerán aquí.", `<button class="primary" onclick="openTopup()">Solicitar recarga</button>`);
+      html+=`<div class="distrito-topup-list-head">${filtered.length} ${filtered.length===1?"recarga":"recargas"}</div>`;
+      if(filtered.length===0){
+        html+=adminView
+          ? stateEmpty("",topupFilter==="Pendiente"?"Todo al día":`Sin recargas ${topupFilter.toLowerCase()}s`,"Las solicitudes de este estado aparecerán aquí.")
+          : stateEmpty("","Sin recargas","Tus solicitudes de recarga aparecerán aquí.",`<button class="primary" onclick="openTopup()">Solicitar recarga</button>`);
       } else {
         filtered.forEach(t => {
           const u = state.users.find(x => x.id === t.user_id);
@@ -7847,16 +7778,16 @@
           
           html += '<div style="padding:16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">';
           html += '<div style="display:flex;align-items:center;gap:12px">';
-          html += '<div style="width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#667eea,#764ba2);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:#fff;box-shadow:0 2px 8px rgba(102,126,234,.3)">' + (name[0] || 'U').toUpperCase() + '</div>';
+          html += '<div style="width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#667eea,#764ba2);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:#fff;box-shadow:0 2px 8px rgba(102,126,234,.3)">' + esc((name[0] || 'U').toUpperCase()) + '</div>';
           html += '<div><div style="font-weight:700;font-size:14px">' + esc(name) + '</div>';
-          html += '<div style="font-size:11px;color:var(--muted)">' + (t.method || 'Nequi') + ' · Ref: ' + (t.reference || '-') + '</div></div></div>';
+          html += '<div style="font-size:11px;color:var(--muted)">' + esc(t.method || 'Nequi') + ' · Ref: ' + esc(t.reference || '-') + '</div></div></div>';
           html += '<div style="display:flex;align-items:center;gap:12px">';
           html += '<div style="text-align:right"><div style="font-size:16px;font-weight:800">$' + Number(t.amount || 0).toLocaleString('es-CO') + '</div>';
           html += '<div style="font-size:10px;color:var(--muted)">' + timeAgo + '</div></div>';
           if (isAdmin() && t.status === 'Pendiente') {
-            html += '<div style="display:flex;gap:6px">';
+            html += '<div class="distrito-sale-actions">';
             html += '<button onclick="confirmRejectTopup(\'' + t.id + '\')" style="padding:8px 14px;border:1px solid #ef4444;border-radius:8px;background:rgba(239,68,68,.1);color:#ef4444;font-size:11px;font-weight:700;cursor:pointer">❌ Rechazar</button>';
-            html += '<button onclick="confirmApproveTopup(\'' + t.id + '\')" style="padding:8px 14px;border:none;border-radius:8px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-size:11px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(16,185,129,.3)">✅ Aprobar</button>';
+            html += '<button onclick="openTopupDetail(\'' + t.id + '\')" style="padding:8px 14px;border:none;border-radius:8px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-size:11px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(16,185,129,.3)">Revisar pago</button>';
             html += '</div>';
           } else if (isAdmin() && (t.status === 'Aprobada' || t.status === 'Rechazada')) {
             html += '<button onclick="deleteTopup(\'' + t.id + '\')" style="padding:8px 14px;border:1px solid #ef4444;border-radius:8px;background:rgba(239,68,68,.1);color:#ef4444;font-size:11px;font-weight:700;cursor:pointer">🗑️</button>';
@@ -7940,11 +7871,16 @@
     
     function startTopupAutoRefresh() {
       if (topupRefreshInterval) clearInterval(topupRefreshInterval);
+      let polling=false;
       topupRefreshInterval = setInterval(async () => {
-        if (state.view !== 'payments') return;
+        if(polling || state.view!=="payments" || document.hidden || topupChanges.size) return;
+        const currentUser=state.user?.id;
+        const currentTopups=state.topups;
+        polling=true;
         try {
           const data = await api('topups');
-          if (data && Array.isArray(data)) {
+          if (Array.isArray(data) && currentUser===state.user?.id && currentTopups===state.topups
+              && state.view==="payments" && !topupChanges.size && JSON.stringify(currentTopups)!==JSON.stringify(data)) {
             const oldCount = state.topups.filter(t => t.status === "Pendiente").length;
             state.topups = data;
             const newCount = state.topups.filter(t => t.status === "Pendiente").length;
@@ -7962,11 +7898,11 @@
               toast(`🔔 ${diff} nueva(s) recarga(s) pendiente(s)!`, 'warn');
             }
             // Solo re-renderizar si estamos en la vista de pagos
-            if (state.view === 'payments') renderApp();
+            if(!$("#modal")?.classList.contains("show")) renderApp();
           }
         } catch (e) {
           // Silenciar errores de refresh automático
-        }
+        }finally{ polling=false; }
       }, 30000); // Cada 30 segundos
     }
     
@@ -8174,8 +8110,8 @@
           <!-- Acciones -->
           <div style="display:flex;gap:8px;margin-top:20px">
             ${t.status === "Pendiente" && isAdmin() ? `
-              <button onclick="confirmRejectTopup('${t.id}');closeModal()" style="flex:1;padding:12px;border:1px solid var(--bad);border-radius:10px;background:var(--panel);color:var(--bad);font-size:13px;font-weight:700;cursor:pointer">Rechazar</button>
-              <button onclick="confirmApproveTopup('${t.id}');closeModal()" style="flex:1;padding:12px;border:0;border-radius:10px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-size:13px;font-weight:700;cursor:pointer">Aprobar</button>
+              <button onclick="confirmRejectTopup('${t.id}')" style="flex:1;padding:12px;border:1px solid var(--bad);border-radius:10px;background:var(--panel);color:var(--bad);font-size:13px;font-weight:700;cursor:pointer">Rechazar</button>
+              <button onclick="confirmApproveTopup('${t.id}')" style="flex:1;padding:12px;border:0;border-radius:10px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-size:13px;font-weight:700;cursor:pointer">Aprobar</button>
             ` : `<button onclick="closeModal()" style="flex:1;padding:12px;border:0;border-radius:10px;background:var(--soft);color:var(--text);font-size:13px;font-weight:700;cursor:pointer">Cerrar</button>`}
           </div>
         </div>
@@ -8285,40 +8221,23 @@
       rejectTopup(id, reason);
       closeModal();
     }
-    async function approveTopup(id){
-      const topup = state.topups.find(t=>t.id===id);
-      if(!topup) return toast("Recarga no encontrada","bad");
+    const topupChanges=new Set();
+    async function updateTopupStatus(id,status,notes){
+      const topup=state.topups.find(t=>t.id===id);
+      if(!topup || topup.status!=="Pendiente" || topupChanges.has(id)) return;
+      const sessionUser=state.user?.id;
+      topupChanges.add(id);
       try{
-        showLoading("Aprobando recarga...");
-        await api("topups",{method:"PATCH",body:JSON.stringify({id,status:"Aprobada"})});
-        const idx=state.topups.findIndex(t=>t.id===id);
-        if(idx>=0) state.topups[idx]={...state.topups[idx],status:"Aprobada"};
-        const userName=topup.user_name||topup.user_email||"Usuario";
-        toast(`✓ Recarga de ${money(topup.amount)} aprobada - ${userName}`,"ok");
-        hideLoading();
-        renderApp();
-      }catch(e){
-        hideLoading();
-        toast("Error: "+e.message,"bad");
-      }
+        await api("topups",{method:"PATCH",body:JSON.stringify({id,status,notes})});
+        if(state.user?.id!==sessionUser) return;
+        state.topups=state.topups.map(t=>t.id===id?{...t,status,...(notes!==undefined?{notes}:{})}:t);
+        toast(status==="Aprobada"?`Recarga de ${money(topup.amount)} aprobada. Saldo acreditado.`:"Recarga rechazada.","ok");
+        if(["payments","admin"].includes(state.view)) renderApp();
+      }catch(e){ toast(e.message || "No se pudo actualizar la recarga.","bad"); }
+      finally{ topupChanges.delete(id); }
     }
-    async function rejectTopup(id, reason = ''){
-      const topup = state.topups.find(t=>t.id===id);
-      if(!topup) return toast("Recarga no encontrada","bad");
-      try{
-        showLoading("Rechazando recarga...");
-        await api("topups",{method:"PATCH",body:JSON.stringify({id,status:"Rechazada", notes: reason})});
-        const idx=state.topups.findIndex(t=>t.id===id);
-        if(idx>=0) state.topups[idx]={...state.topups[idx],status:"Rechazada", notes: reason};
-        const userName=topup.user_name||topup.user_email||"Usuario";
-        toast(`✗ Recarga rechazada - ${userName}`,"ok");
-        hideLoading();
-        renderApp();
-      }catch(e){
-        hideLoading();
-        toast("Error: "+e.message,"bad");
-      }
-    }
+    function approveTopup(id){ return updateTopupStatus(id,"Aprobada"); }
+    function rejectTopup(id,reason=""){ return updateTopupStatus(id,"Rechazada",reason); }
     const WHATSAPP_NUMBER = "573102765347";
     const WHATSAPP_LINK = `https://wa.me/${WHATSAPP_NUMBER}`;
 
@@ -9911,10 +9830,10 @@
 <script src="reports-service.js?v=1"></script>
 <script src="reports-security.js"></script>
 <script src="reports-functions.js?v=6"></script>
-<script src="reports-optimizations.js"></script>
+<script src="reports-optimizations.js?v=2"></script>
 <script src="reports-monkey-patch.js?v=6"></script>
 <!-- Realtime: notificaciones en vivo de reportes (Supabase Realtime + fallback polling) -->
-<script src="reports-realtime.js?v=1"></script>
+<script src="reports-realtime.js?v=2"></script>
 
 <script>
 // ══════════════════════════════════════════════════════════════
